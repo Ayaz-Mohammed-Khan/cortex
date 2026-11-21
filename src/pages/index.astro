@@ -72,9 +72,9 @@ const features: Feature[] = [
   },
   {
     id: 'data',
-    eyebrow: 'Real data',
-    title: 'Real datasets, one line',
-    body: 'Load a dataset with one call, cortex_data("films"), and start exploring. Long tables print like pandas: the first rows, a "..." row, the last rows, and a size footer. Every dataset credits its source and licence in the note, and all of them are safe for commercial use.',
+    eyebrow: 'Built in',
+    title: 'Datasets built in, one line',
+    body: 'Load a dataset with one call, cortex_data("ipl_matches"), and start exploring. Some are real public data, like IPL cricket, COVID, and personal expenses. Others are original sample data written for the notes. Every one credits its source and licence, and all are safe for commercial use. Long tables print like pandas, with a "..." row and a size footer.',
     tags: ['One call to load', 'Pandas-style output', 'Source and licence credited'],
   },
   {
@@ -449,7 +449,7 @@ function runMock(): string {
   </svg>`;
 }
 
-/** DATA: cortex_data("films") and a pandas-style truncated table with a size footer. */
+/** DATA: cortex_data("ipl_matches") and a pandas-style truncated table with a size footer. */
 function dataMock(): string {
   const cols = { idx: 64, title: 72, year: 330, rating: 410 };
   const row = (y: number, idx: string, title: string, year: string, rating: string, d: number, head = false): string => {
@@ -467,21 +467,21 @@ function dataMock(): string {
   };
   return `<svg ${VB} role="img" aria-label="A dataset loaded in one line, shown as a table with the first rows, an ellipsis row, the last rows, and a size footer">
     ${surface()}
-    ${winHeader('Real datasets')}
+    ${winHeader('Built-in datasets')}
     <rect x="26" y="66" width="408" height="226" rx="10" fill="#fff" stroke="var(--gray-200, #e5e7eb)" stroke-width="1.5"/>
     ${cellBar(66, false)}
-    <text x="42" y="120" font-family="${MONO}" font-size="11" fill="var(--gray-700, #374151)">films = <tspan fill="var(--accent-600, #7c3aed)">cortex_data</tspan>(<tspan fill="var(--success-light, #16a34a)">"films"</tspan>)</text>
-    <text x="42" y="136" font-family="${MONO}" font-size="11" fill="var(--gray-700, #374151)">films[[<tspan fill="var(--success-light, #16a34a)">"title"</tspan>, <tspan fill="var(--success-light, #16a34a)">"year"</tspan>, <tspan fill="var(--success-light, #16a34a)">"rating"</tspan>]]</text>
+    <text x="42" y="120" font-family="${MONO}" font-size="11" fill="var(--gray-700, #374151)">m = <tspan fill="var(--accent-600, #7c3aed)">cortex_data</tspan>(<tspan fill="var(--success-light, #16a34a)">"ipl_matches"</tspan>)</text>
+    <text x="42" y="136" font-family="${MONO}" font-size="11" fill="var(--gray-700, #374151)">m[[<tspan fill="var(--success-light, #16a34a)">"WinningTeam"</tspan>, <tspan fill="var(--success-light, #16a34a)">"Season"</tspan>, <tspan fill="var(--success-light, #16a34a)">"Margin"</tspan>]]</text>
     <rect x="27" y="146" width="406" height="1.5" fill="var(--gray-200, #e5e7eb)"/>
     ${outputHead(160)}
-    ${row(184, '', 'title', 'year', 'rating', 1.0, true)}
-    ${row(200, '0', 'The Rooftop of the Border', '2010', '6.0', 1.1)}
-    ${row(216, '1', 'The Borrowed Satellite', '1990', '5.8', 1.2)}
+    ${row(184, '', 'WinningTeam', 'Season', 'Margin', 1.0, true)}
+    ${row(200, '0', 'Gujarat Titans', '2022', '7.0', 1.1)}
+    ${row(216, '1', 'Rajasthan Royals', '2022', '7.0', 1.2)}
     ${row(232, '...', '...', '...', '...', 1.3)}
-    ${row(248, '998', 'The Shadow of the Plains', '2023', '7.0', 1.4)}
-    ${row(264, '999', 'The Archive of Havana', '2007', '6.8', 1.5)}
+    ${row(248, '948', 'Chennai Super Kings', '2007/08', '33.0', 1.4)}
+    ${row(264, '949', 'Kolkata Knight Riders', '2007/08', '140.0', 1.5)}
     <g class="lp-reveal-row" style="--d:1.6s">
-      <text x="42" y="283" font-family="system-ui, sans-serif" font-size="9.5" fill="var(--gray-500, #6b7280)">1000 rows x 3 columns</text>
+      <text x="42" y="283" font-family="system-ui, sans-serif" font-size="9.5" fill="var(--gray-500, #6b7280)">950 rows x 3 columns</text>
     </g>
   </svg>`;
 }
