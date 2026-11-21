@@ -64,6 +64,20 @@ const features: Feature[] = [
     link: { href: '/notes', text: 'Browse the notes' },
   },
   {
+    id: 'run',
+    eyebrow: 'Try it',
+    title: 'Run the code right in the note',
+    body: 'Code cells are editable. Change a line, press Run or Shift+Enter, and it executes in your browser with no install and no server. The first run warms Python up once, then results arrive with a timing and inline plots. Runnable where it helps, and it works on phones too.',
+    tags: ['Editable cells', 'Runs in your browser', 'Inline plots', 'Reset anytime'],
+  },
+  {
+    id: 'data',
+    eyebrow: 'Real data',
+    title: 'Real datasets, one line',
+    body: 'Load a dataset with one call, cortex_data("films"), and start exploring. Long tables print like pandas: the first rows, a "..." row, the last rows, and a size footer. Every dataset credits its source and licence in the note, and all of them are safe for commercial use.',
+    tags: ['One call to load', 'Pandas-style output', 'Source and licence credited'],
+  },
+  {
     id: 'quiz',
     eyebrow: 'Prove it',
     title: 'Timed quizzes that test judgement',
@@ -382,10 +396,102 @@ function progressMock(): string {
   </svg>`;
 }
 
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+
+/** The runnable cell's top bar: live green "Python" label, Run, and optional extras. */
+function cellBar(y: number, full: boolean): string {
+  return (
+    `<rect x="26" y="${y}" width="408" height="34" rx="10" fill="var(--gray-100, #f3f4f6)"/>` +
+    `<rect x="26" y="${y + 18}" width="408" height="16" fill="var(--gray-100, #f3f4f6)"/>` +
+    `<g class="lp-live"><circle cx="43" cy="${y + 17}" r="3.2" fill="var(--success-light, #16a34a)"/>` +
+    `<text x="52" y="${y + 21}" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="var(--success-light, #16a34a)">Python</text></g>` +
+    (full
+      ? `<rect x="104" y="${y + 8}" width="54" height="18" rx="9" fill="var(--accent-100, #ede9fe)"/>` +
+        `<text x="131" y="${y + 20.5}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="var(--accent-700, #6d28d9)">Editable</text>` +
+        `<text x="168" y="${y + 21}" font-family="system-ui, sans-serif" font-size="9.5" fill="var(--gray-500, #6b7280)">Shift+Enter to run</text>` +
+        `<rect x="298" y="${y + 7}" width="48" height="20" rx="6" fill="none" stroke="var(--gray-300, #d1d5db)" stroke-width="1.5"/>` +
+        `<text x="322" y="${y + 21}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="var(--gray-600, #4b5563)">Reset</text>`
+      : '') +
+    `<g class="lp-btn"><rect x="354" y="${y + 7}" width="68" height="20" rx="6" fill="var(--accent-600, #7c3aed)"/>` +
+    `<text x="388" y="${y + 21}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#fff">&#9654; Run</text></g>`
+  );
+}
+
+/** The OUTPUT panel header: green dot + label. */
+function outputHead(y: number): string {
+  return (
+    `<circle cx="42" cy="${y}" r="3" fill="var(--success-light, #16a34a)"/>` +
+    `<text x="52" y="${y + 3.5}" font-family="system-ui, sans-serif" font-size="9" font-weight="700" letter-spacing="0.8" fill="var(--gray-500, #6b7280)">OUTPUT</text>`
+  );
+}
+
+/** RUN: an editable cell, the live Python label, the output panel with an inline plot. */
+function runMock(): string {
+  const code = (y: number, inner: string): string =>
+    `<text x="42" y="${y}" font-family="${MONO}" font-size="11.5" fill="var(--gray-700, #374151)">${inner}</text>`;
+  const kw = (s: string): string => `<tspan fill="var(--accent-600, #7c3aed)">${s}</tspan>`;
+  return `<svg ${VB} role="img" aria-label="A runnable code cell with a Run button, a live Python label, and an output panel with a plot">
+    ${surface()}
+    ${winHeader('Run the code')}
+    <rect x="26" y="66" width="408" height="226" rx="10" fill="#fff" stroke="var(--gray-200, #e5e7eb)" stroke-width="1.5"/>
+    ${cellBar(66, true)}
+    ${code(122, `scores = [80, 85, 90]`)}
+    ${code(140, `${kw('print')}(sum(scores) / len(scores))`)}
+    <rect x="27" y="152" width="406" height="1.5" fill="var(--gray-200, #e5e7eb)"/>
+    <g class="lp-reveal-row" style="--d:0.9s">
+      ${outputHead(168)}
+      <text x="42" y="192" font-family="${MONO}" font-size="11.5" fill="var(--gray-800, #1f2937)">85.0</text>
+      <rect x="42" y="204" width="170" height="58" rx="6" fill="var(--gray-100, #f3f4f6)"/>
+      <path class="lp-draw" pathLength="1" d="M52 252 L84 238 L116 244 L148 222 L180 226 L204 212" fill="none" stroke="var(--accent-500, #8b5cf6)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="27" y="270" width="406" height="1.5" fill="var(--gray-200, #e5e7eb)"/>
+      <text x="42" y="285" font-family="system-ui, sans-serif" font-size="9.5" font-weight="600" fill="var(--success-light, #16a34a)">ran in 0.04 s</text>
+    </g>
+  </svg>`;
+}
+
+/** DATA: cortex_data("films") and a pandas-style truncated table with a size footer. */
+function dataMock(): string {
+  const cols = { idx: 64, title: 72, year: 330, rating: 410 };
+  const row = (y: number, idx: string, title: string, year: string, rating: string, d: number, head = false): string => {
+    const f = head ? 'var(--gray-500, #6b7280)' : 'var(--gray-700, #374151)';
+    const w = head ? ' font-weight="700"' : '';
+    return (
+      `<g class="lp-reveal-row" style="--d:${d}s">` +
+      (head ? `<rect x="40" y="${y - 12}" width="380" height="17" fill="var(--gray-100, #f3f4f6)"/>` : '') +
+      `<text x="${cols.idx}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="10" fill="var(--gray-400, #9ca3af)">${idx}</text>` +
+      `<text x="${cols.title}" y="${y}" font-family="${MONO}" font-size="10"${w} fill="${f}">${title}</text>` +
+      `<text x="${cols.year}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="10"${w} fill="${f}">${year}</text>` +
+      `<text x="${cols.rating}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="10"${w} fill="${f}">${rating}</text>` +
+      `<rect x="40" y="${y + 5}" width="380" height="1" fill="var(--gray-200, #e5e7eb)"/></g>`
+    );
+  };
+  return `<svg ${VB} role="img" aria-label="A dataset loaded in one line, shown as a table with the first rows, an ellipsis row, the last rows, and a size footer">
+    ${surface()}
+    ${winHeader('Real datasets')}
+    <rect x="26" y="66" width="408" height="226" rx="10" fill="#fff" stroke="var(--gray-200, #e5e7eb)" stroke-width="1.5"/>
+    ${cellBar(66, false)}
+    <text x="42" y="120" font-family="${MONO}" font-size="11" fill="var(--gray-700, #374151)">films = <tspan fill="var(--accent-600, #7c3aed)">cortex_data</tspan>(<tspan fill="var(--success-light, #16a34a)">"films"</tspan>)</text>
+    <text x="42" y="136" font-family="${MONO}" font-size="11" fill="var(--gray-700, #374151)">films[[<tspan fill="var(--success-light, #16a34a)">"title"</tspan>, <tspan fill="var(--success-light, #16a34a)">"year"</tspan>, <tspan fill="var(--success-light, #16a34a)">"rating"</tspan>]]</text>
+    <rect x="27" y="146" width="406" height="1.5" fill="var(--gray-200, #e5e7eb)"/>
+    ${outputHead(160)}
+    ${row(184, '', 'title', 'year', 'rating', 1.0, true)}
+    ${row(200, '0', 'The Rooftop of the Border', '2010', '6.0', 1.1)}
+    ${row(216, '1', 'The Borrowed Satellite', '1990', '5.8', 1.2)}
+    ${row(232, '...', '...', '...', '...', 1.3)}
+    ${row(248, '998', 'The Shadow of the Plains', '2023', '7.0', 1.4)}
+    ${row(264, '999', 'The Archive of Havana', '2007', '6.8', 1.5)}
+    <g class="lp-reveal-row" style="--d:1.6s">
+      <text x="42" y="283" font-family="system-ui, sans-serif" font-size="9.5" fill="var(--gray-500, #6b7280)">1000 rows x 3 columns</text>
+    </g>
+  </svg>`;
+}
+
 function featureMock(id: string): string {
   switch (id) {
     case 'roadmap': return roadmapMock();
     case 'notes': return notesMock();
+    case 'run': return runMock();
+    case 'data': return dataMock();
     case 'quiz': return quizMock();
     case 'review': return reviewMock();
     case 'recall': return recallMock();
@@ -528,7 +634,7 @@ function heroMock(): string {
         Everything you need to learn and retain
       </h2>
       <p class="mt-3 text-gray-600 dark:text-gray-300">
-        Six parts working together, from the first read to long-term recall.
+        Eight parts working together, from the first read to long-term recall.
       </p>
     </div>
 
@@ -824,6 +930,14 @@ function heroMock(): string {
   .lp-tick { opacity: 0; transform: scale(0.3); transform-box: fill-box; transform-origin: center; }
   .is-in .lp-tick { animation: lp-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; animation-delay: var(--d); }
 
+  /* Run + data mocks: the green Python label glows, the plot line draws, and
+     the table rows reveal in order. */
+  .lp-live { transform-box: fill-box; transform-origin: center; }
+  .is-in .lp-live { animation: lp-pulse-soft 2s ease-in-out infinite 0.5s; }
+  .lp-draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .is-in .lp-draw { animation: lp-draw 0.9s ease forwards 1.2s; }
+  @keyframes lp-draw { to { stroke-dashoffset: 0; } }
+
   /* Reduced motion: no scroll-reveal, no in-mock motion. Everything just shows. */
   @media (prefers-reduced-motion: reduce) {
     .lp-reveal, .lp-reveal.is-in { opacity: 1; transform: none; transition: none; }
@@ -837,9 +951,10 @@ function heroMock(): string {
       animation: none !important;
     }
     .is-in .lp-hero-timer, .is-in .lp-timer, .is-in .lp-lagging, .is-in .lp-btn,
-    .is-in .lp-clock-hand, .is-in .lp-wikilink rect:first-child {
+    .is-in .lp-clock-hand, .is-in .lp-wikilink rect:first-child, .is-in .lp-live {
       animation: none !important;
     }
+    .lp-draw { stroke-dashoffset: 0 !important; animation: none !important; }
     .lp-signal :global(animateMotion) { display: none; }
     .lp-signal { display: none; }
   }
