@@ -1,0 +1,41 @@
+store_id,city,country,latitude,longitude,monthly_orders,avg_rating
+S001,London,United Kingdom,51.51,-0.13,8565,3.6
+S002,Paris,France,48.86,2.35,9405,4.9
+S003,Berlin,Germany,52.52,13.40,6724,4.2
+S004,Madrid,Spain,40.42,-3.70,13373,3.6
+S005,Rome,Italy,41.90,12.50,5701,3.9
+S006,Amsterdam,Netherlands,52.37,4.90,4144,3.5
+S007,Lisbon,Portugal,38.72,-9.14,7801,4.6
+S008,Dublin,Ireland,53.35,-6.26,7343,3.8
+S009,Vienna,Austria,48.21,16.37,14129,3.8
+S010,Stockholm,Sweden,59.33,18.07,14603,3.7
+S011,Warsaw,Poland,52.23,21.01,21226,3.7
+S012,Athens,Greece,37.98,23.73,25311,4.0
+S013,Istanbul,Turkey,41.01,28.98,7589,4.1
+S014,Cairo,Egypt,30.04,31.24,4099,4.3
+S015,Lagos,Nigeria,6.52,3.38,8951,3.7
+S016,Nairobi,Kenya,-1.29,36.82,3131,3.6
+S017,Johannesburg,South Africa,-26.20,28.05,9991,4.0
+S018,Dubai,United Arab Emirates,25.20,55.27,12382,4.2
+S019,Mumbai,India,19.08,72.88,13010,4.1
+S020,Delhi,India,28.61,77.21,7343,3.8
+S021,Bengaluru,India,12.97,77.59,12314,4.3
+S022,Singapore,Singapore,1.35,103.82,20201,3.7
+S023,Bangkok,Thailand,13.76,100.50,23956,3.6
+S024,Jakarta,Indonesia,-6.21,106.85,5221,4.1
+S025,Manila,Philippines,14.60,120.98,3437,4.7
+S026,Hong Kong,China,22.32,114.17,9405,3.4
+S027,Shanghai,China,31.23,121.47,11092,4.6
+S028,Seoul,South Korea,37.57,126.98,10851,3.8
+S029,Tokyo,Japan,35.68,139.65,12939,3.8
+S030,Sydney,Australia,-33.87,151.21,12382,4.5
+S031,Melbourne,Australia,-37.81,144.96,4729,3.7
+S032,Auckland,New Zealand,-36.85,174.76,11527,4.0
+S033,Toronto,Canada,43.65,-79.38,10498,4.3
+S034,Vancouver,Canada,49.28,-123.12,3944,4.2
+S035,New York,United States,40.71,-74.01,9774,4.0
+S036,Chicago,United States,41.88,-87.63,7223,4.0
+S037,Los Angeles,United States,34.05,-118.24,18911,3.9
+S038,Mexico City,Mexico,19.43,-99.13,10102,4.0
+S039,Sao Paulo,Brazil,-23.55,-46.63,7506,4.0
+S040,Buenos Aires,Argentina,-34.60,-58.38,4144,3.8

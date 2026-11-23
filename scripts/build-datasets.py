@@ -51,8 +51,11 @@ hash guarantees the same bytes.
                     date column starting at the first date. All rows kept.
   expenses          Tharun "My expenses data", shipped whole.
   films, voyage_passengers, stock_prices, subscribers, courses, students,
-  reg_month1, reg_month2, logins, order_deliveries
-                    SYNTHETIC, generated from fixed seeds 1601 to 1610.
+  reg_month1, reg_month2, logins, order_deliveries, restaurant_visits,
+                    flower_measurements, monthly_riders, retail_daily,
+                    marketing_campaigns, country_panel, exam_scores, patient_vitals,
+                    store_locations
+                    SYNTHETIC, generated from fixed seeds 1601 to 1619.
 Every third-party value is copied as its ORIGINAL string (never parsed and
 reformatted); only line endings and CSV quoting are normalized.
 
@@ -947,6 +950,263 @@ def build_order_deliveries(_ctx: Ctx):
         rows.append([_mdyy(order), _mdyy(delivered)])
     return ["order_date", "delivery_date"], rows
 
+# ── Visualization-track synthetic datasets (seeds 1611 to 1619) ──────────────
+
+def build_restaurant_visits(_ctx: Ctx):
+    rng = random.Random(1611)
+    header = ["visit_id", "day", "meal", "party_size", "smoking_section", "seating", "total_bill", "tip"]
+    rows = []
+    for i in range(1, 501):
+        day = weighted(rng, ("Thu", "Fri", "Sat", "Sun"), (22, 18, 32, 28))
+        weekend = day in ("Sat", "Sun")
+        meal = weighted(rng, ("Lunch", "Dinner"), (20, 80) if weekend else (62, 38))
+        party = weighted(rng, (1, 2, 3, 4, 5, 6), (6, 52, 16, 16, 6, 4))
+        smoking = "Yes" if chance(rng, 0.24) else "No"
+        seating = weighted(rng, ("Indoor", "Patio", "Bar"), (55, 33, 12))
+        per_head = 9.5 + (4.0 if meal == "Dinner" else 0.0) + 2.6 * normal(rng) * 0.5
+        bill = clamp(party * clamp(per_head, 6.0, 30.0) + 2.0 * normal(rng), 4.0, 120.0)
+        rate = 0.14 + (0.018 if weekend and meal == "Dinner" else 0.0) + 0.03 * normal(rng) * 0.5
+        tip = clamp(bill * rate, 1.0, bill * 0.4)
+        bill = float("%.2f" % bill)
+        tip = float("%.2f" % tip)
+        check(0 < tip < bill, "tip below bill")
+        rows.append([str(i), day, meal, str(party), smoking, seating, "%.2f" % bill, "%.2f" % tip])
+    share = sum(1 for r in rows if r[2] == "Dinner") / len(rows)
+    check(0.4 <= share <= 0.8, "dinner share " + str(share))
+    return header, rows
+
+
+def build_flower_measurements(_ctx: Ctx):
+    rng = random.Random(1612)
+    header = ["flower_id", "species", "calyx_length", "calyx_width", "petal_length", "petal_width"]
+    # (species, calyx_length, calyx_width, petal_length, petal_width) means and spreads (cm).
+    clusters = (
+        ("dune", (5.0, 0.35), (3.4, 0.38), (1.5, 0.17), (0.25, 0.10)),
+        ("ridge", (5.9, 0.50), (2.8, 0.30), (4.3, 0.47), (1.30, 0.20)),
+        ("marsh", (6.6, 0.60), (3.0, 0.32), (5.5, 0.55), (2.00, 0.27)),
+    )
+    rows = []
+    n = 0
+    for species, *dims in clusters:
+        for _ in range(80):
+            n += 1
+            vals = [clamp(m + s * normal(rng), 0.1, 9.0) for m, s in dims]
+            check(all(v > 0 for v in vals), "positive measurements")
+            rows.append([str(n), species] + ["%.1f" % v for v in vals])
+    check(len(rows) == 240, "240 flowers")
+    return header, rows
+
+
+MONTH_ABBR = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def build_monthly_riders(_ctx: Ctx):
+    rng = random.Random(1613)
+    season = (0.86, 0.88, 0.97, 1.02, 1.06, 1.10, 1.14, 1.12, 1.04, 1.00, 0.94, 0.89)
+    rows = []
+    for year in range(2008, 2023):
+        for m, name in enumerate(MONTH_ABBR):
+            t = (year - 2008) * 12 + m
+            trend = 410.0 + 2.3 * t
+            if year == 2020 and m >= 2:
+                trend *= 0.62 if m < 6 else 0.80
+            value = trend * season[m] * (1 + 0.02 * normal(rng))
+            check(value > 0, "positive riders")
+            rows.append([str(year), name, "%.1f" % value])
+    check(len(rows) == 180, "180 months")
+    return ["year", "month", "riders_thousands"], rows
+
+
+def build_retail_daily(_ctx: Ctx):
+    rng = random.Random(1614)
+    cats = (("Grocery", 520, 24.0, 0.04), ("Apparel", 210, 46.0, 0.30), ("Electronics", 90, 130.0, 0.22))
+    week = (0.86, 0.88, 0.92, 0.98, 1.12, 1.30, 1.18)  # Monday first
+    day = datetime.date(2021, 1, 1)
+    end = datetime.date(2023, 12, 31)
+    rows = []
+    while day <= end:
+        t = (day - datetime.date(2021, 1, 1)).days
+        doy = day.timetuple().tm_yday
+        for name, base, price, yearly in cats:
+            seasonal = 1.0 + yearly * math.sin(2.0 * math.pi * (doy - 80) / 365.0)
+            if day.month == 12 and day.day <= 24:
+                seasonal *= 1.0 + 0.9 * (day.day / 24.0) ** 2 if name != "Grocery" else 1.0 + 0.35 * (day.day / 24.0) ** 2
+            orders = base * (1.0 + 0.00035 * t) * week[day.weekday()] * seasonal * (1 + 0.06 * normal(rng))
+            orders = max(int(float("%.0f" % orders)), 1)
+            revenue = orders * price * (1 + 0.05 * normal(rng))
+            check(revenue > 0, "positive revenue")
+            rows.append([day.isoformat(), name, str(orders), "%.2f" % revenue])
+        day += datetime.timedelta(days=1)
+    check(len(rows) == 1095 * 3, "rows " + str(len(rows)))
+    return ["date", "category", "orders", "revenue"], rows
+
+
+def build_marketing_campaigns(_ctx: Ctx):
+    rng = random.Random(1615)
+    quarters = [str(y) + "Q" + str(q) for y in (2022, 2023) for q in (1, 2, 3, 4)]
+    # channel: (cost per click, click rate, revenue per click, base spend)
+    channels = (
+        ("Search", 1.10, 0.040, 3.4, 52000),
+        ("Social", 0.70, 0.015, 1.7, 41000),
+        ("Email", 0.15, 0.060, 4.6, 12000),
+        ("Video", 0.90, 0.010, 1.5, 34000),
+        ("Display", 0.45, 0.006, 0.9, 27000),
+        ("Affiliate", 0.60, 0.020, 2.6, 22000),
+    )
+    regions = (("North", 1.00), ("South", 0.85), ("East", 1.15), ("West", 0.95))
+    rows = []
+    for qi, q in enumerate(quarters):
+        for ch, cpc, ctr, rpc, base in channels:
+            for region, scale in regions:
+                spend = base * scale * (1 + 0.04 * qi) * (1 + 0.12 * normal(rng))
+                spend = float("%.2f" % clamp(spend, 1000.0, 400000.0))
+                clicks = int(float("%.0f" % (spend / cpc * (1 + 0.08 * normal(rng)))))
+                impressions = int(float("%.0f" % (clicks / ctr * (1 + 0.05 * normal(rng)))))
+                revenue = float("%.2f" % (clicks * rpc * (1 + 0.10 * normal(rng))))
+                check(clicks > 0 and impressions >= clicks and revenue > 0, "campaign counts")
+                rows.append([q, ch, region, "%.2f" % spend, str(impressions), str(clicks), "%.2f" % revenue])
+    check(len(rows) == 192, "8 quarters x 6 channels x 4 regions")
+    return ["quarter", "channel", "region", "spend", "impressions", "clicks", "revenue"], rows
+
+
+# (country, ISO-3, continent). Real names and codes; every indicator is invented.
+COUNTRIES = (
+    ("Nigeria", "NGA", "Africa"), ("Kenya", "KEN", "Africa"), ("Egypt", "EGY", "Africa"),
+    ("South Africa", "ZAF", "Africa"), ("Ethiopia", "ETH", "Africa"), ("Ghana", "GHA", "Africa"),
+    ("Morocco", "MAR", "Africa"), ("Tanzania", "TZA", "Africa"),
+    ("India", "IND", "Asia"), ("China", "CHN", "Asia"), ("Japan", "JPN", "Asia"),
+    ("Indonesia", "IDN", "Asia"), ("Vietnam", "VNM", "Asia"), ("Thailand", "THA", "Asia"),
+    ("South Korea", "KOR", "Asia"), ("Pakistan", "PAK", "Asia"), ("Bangladesh", "BGD", "Asia"),
+    ("Philippines", "PHL", "Asia"), ("Turkey", "TUR", "Asia"),
+    ("Germany", "DEU", "Europe"), ("France", "FRA", "Europe"), ("United Kingdom", "GBR", "Europe"),
+    ("Spain", "ESP", "Europe"), ("Italy", "ITA", "Europe"), ("Poland", "POL", "Europe"),
+    ("Sweden", "SWE", "Europe"), ("Norway", "NOR", "Europe"), ("Greece", "GRC", "Europe"),
+    ("United States", "USA", "North America"), ("Canada", "CAN", "North America"),
+    ("Mexico", "MEX", "North America"), ("Cuba", "CUB", "North America"),
+    ("Guatemala", "GTM", "North America"),
+    ("Brazil", "BRA", "South America"), ("Argentina", "ARG", "South America"),
+    ("Chile", "CHL", "South America"), ("Colombia", "COL", "South America"),
+    ("Peru", "PER", "South America"),
+    ("Australia", "AUS", "Oceania"), ("New Zealand", "NZL", "Oceania"),
+)
+# continent: (life 2000 lo, hi, gain per year lo, hi, gdp 2000 lo, hi, gdp growth lo, hi, pop (millions) lo, hi)
+CONTINENT_BANDS = {
+    "Africa": (49, 63, 0.25, 0.45, 700, 4200, 0.020, 0.045, 12, 120),
+    "Asia": (62, 75, 0.12, 0.28, 900, 24000, 0.025, 0.060, 20, 220),
+    "Europe": (73, 79, 0.10, 0.20, 9000, 38000, 0.012, 0.028, 5, 80),
+    "North America": (69, 77, 0.06, 0.20, 2500, 36000, 0.010, 0.030, 8, 150),
+    "South America": (69, 74, 0.12, 0.22, 3800, 9500, 0.015, 0.035, 10, 120),
+    "Oceania": (78, 79, 0.12, 0.18, 19000, 27000, 0.015, 0.025, 4, 25),
+}
+
+
+def build_country_panel(_ctx: Ctx):
+    rng = random.Random(1616)
+    header = ["country", "iso3", "continent", "year", "life_expectancy", "gdp_per_capita", "population"]
+    rows = []
+    check(len(COUNTRIES) == 40, "40 countries")
+    check(len({c[1] for c in COUNTRIES}) == 40 and all(len(c[1]) == 3 for c in COUNTRIES), "ISO codes unique")
+    for country, iso3, continent in COUNTRIES:
+        l_lo, l_hi, g_lo, g_hi, d_lo, d_hi, r_lo, r_hi, p_lo, p_hi = CONTINENT_BANDS[continent]
+        life0 = l_lo + (l_hi - l_lo) * rng.random()
+        gain = g_lo + (g_hi - g_lo) * rng.random()
+        gdp0 = math.exp(math.log(d_lo) + (math.log(d_hi) - math.log(d_lo)) * rng.random())
+        growth = r_lo + (r_hi - r_lo) * rng.random()
+        pop0 = math.exp(math.log(p_lo) + (math.log(p_hi) - math.log(p_lo)) * rng.random()) * 1_000_000
+        pop_growth = 0.002 + 0.022 * rng.random() * (1.0 if continent in ("Africa", "Asia") else 0.5)
+        for year in range(2000, 2023, 2):
+            k = year - 2000
+            life = clamp(life0 + gain * k * (1 - 0.004 * k) + 0.25 * normal(rng), 40.0, 85.0)
+            gdp = gdp0 * math.exp(growth * k) * (1 + 0.03 * normal(rng))
+            pop = pop0 * math.exp(pop_growth * k)
+            check(life < 86 and gdp > 0 and pop > 0, "indicator ranges")
+            rows.append([country, iso3, continent, str(year), "%.1f" % life, "%.0f" % gdp, "%.0f" % pop])
+    check(len(rows) == 480, "40 countries x 12 years")
+    return header, rows
+
+
+def build_exam_scores(_ctx: Ctx):
+    rng = random.Random(1617)
+    header = ["student_id", "school", "prep_course", "study_hours", "sleep_hours", "math", "reading", "writing"]
+    offsets = {"A": 4.0, "B": 0.0, "C": -3.0, "D": -6.0}
+    rows = []
+    for i in range(1, 801):
+        school = weighted(rng, ("A", "B", "C", "D"), (22, 30, 28, 20))
+        prep = "Yes" if chance(rng, 0.36) else "No"
+        study = clamp(3.2 + 1.6 * normal(rng), 0.0, 10.0)
+        sleep = clamp(7.1 + 0.9 * normal(rng) - 0.08 * (study - 3.2), 4.0, 10.0)
+        ability = 7.0 * normal(rng)
+        base = 38.0 + 4.6 * study + offsets[school] + (4.5 if prep == "Yes" else 0.0) + 1.2 * (sleep - 7.0)
+        math_s = clamp(base + ability + 6.0 * normal(rng), 0, 100)
+        read_s = clamp(base + 5.0 + 0.8 * ability + 6.0 * normal(rng), 0, 100)
+        write_s = clamp(base + 3.0 + 0.8 * ability + 0.4 * (read_s - base) + 5.0 * normal(rng), 0, 100)
+        rows.append([
+            str(i), school, prep, "%.1f" % study, "%.1f" % sleep,
+            str(int(float("%.0f" % math_s))), str(int(float("%.0f" % read_s))), str(int(float("%.0f" % write_s))),
+        ])
+    check(all(0 <= int(r[5]) <= 100 and 0 <= int(r[6]) <= 100 and 0 <= int(r[7]) <= 100 for r in rows), "scores in range")
+    return header, rows
+
+
+def build_patient_vitals(_ctx: Ctx):
+    rng = random.Random(1618)
+    header = ["patient_id", "age", "bmi", "blood_pressure", "cholesterol", "smoker", "region", "annual_cost"]
+    rows = []
+    for i in range(1, 701):
+        age = int(clamp(float("%.0f" % (44.0 + 15.0 * normal(rng))), 18, 80))
+        bmi = clamp(23.0 + 0.04 * (age - 44) + 4.2 * normal(rng), 15.0, 48.0)
+        smoker = "Yes" if chance(rng, 0.22) else "No"
+        bp = clamp(92.0 + 0.5 * (age - 18) + 0.9 * (bmi - 23.0) + 7.0 * normal(rng), 80.0, 200.0)
+        chol = clamp(160.0 + 0.6 * (age - 18) + 1.8 * (bmi - 23.0) + 22.0 * normal(rng), 100.0, 340.0)
+        region = weighted(rng, ("North", "South", "East", "West"), (26, 30, 22, 22))
+        cost = 1800.0 + 95.0 * (age - 18) + 260.0 * max(bmi - 25.0, 0.0) + (13500.0 if smoker == "Yes" else 0.0)
+        cost = clamp(cost * (1 + 0.14 * normal(rng)), 1200.0, 70000.0)
+        rows.append([
+            str(i), str(age), "%.1f" % bmi, str(int(float("%.0f" % bp))), str(int(float("%.0f" % chol))),
+            smoker, region, "%.2f" % cost,
+        ])
+    check(all(18 <= int(r[1]) <= 80 for r in rows), "age range")
+    return header, rows
+
+
+# (city, country, latitude, longitude) written by hand to 2 decimals; city-centre facts.
+STORE_CITIES = (
+    ("London", "United Kingdom", 51.51, -0.13), ("Paris", "France", 48.86, 2.35),
+    ("Berlin", "Germany", 52.52, 13.40), ("Madrid", "Spain", 40.42, -3.70),
+    ("Rome", "Italy", 41.90, 12.50), ("Amsterdam", "Netherlands", 52.37, 4.90),
+    ("Lisbon", "Portugal", 38.72, -9.14), ("Dublin", "Ireland", 53.35, -6.26),
+    ("Vienna", "Austria", 48.21, 16.37), ("Stockholm", "Sweden", 59.33, 18.07),
+    ("Warsaw", "Poland", 52.23, 21.01), ("Athens", "Greece", 37.98, 23.73),
+    ("Istanbul", "Turkey", 41.01, 28.98), ("Cairo", "Egypt", 30.04, 31.24),
+    ("Lagos", "Nigeria", 6.52, 3.38), ("Nairobi", "Kenya", -1.29, 36.82),
+    ("Johannesburg", "South Africa", -26.20, 28.05), ("Dubai", "United Arab Emirates", 25.20, 55.27),
+    ("Mumbai", "India", 19.08, 72.88), ("Delhi", "India", 28.61, 77.21),
+    ("Bengaluru", "India", 12.97, 77.59), ("Singapore", "Singapore", 1.35, 103.82),
+    ("Bangkok", "Thailand", 13.76, 100.50), ("Jakarta", "Indonesia", -6.21, 106.85),
+    ("Manila", "Philippines", 14.60, 120.98), ("Hong Kong", "China", 22.32, 114.17),
+    ("Shanghai", "China", 31.23, 121.47), ("Seoul", "South Korea", 37.57, 126.98),
+    ("Tokyo", "Japan", 35.68, 139.65), ("Sydney", "Australia", -33.87, 151.21),
+    ("Melbourne", "Australia", -37.81, 144.96), ("Auckland", "New Zealand", -36.85, 174.76),
+    ("Toronto", "Canada", 43.65, -79.38), ("Vancouver", "Canada", 49.28, -123.12),
+    ("New York", "United States", 40.71, -74.01), ("Chicago", "United States", 41.88, -87.63),
+    ("Los Angeles", "United States", 34.05, -118.24), ("Mexico City", "Mexico", 19.43, -99.13),
+    ("Sao Paulo", "Brazil", -23.55, -46.63), ("Buenos Aires", "Argentina", -34.60, -58.38),
+)
+
+
+def build_store_locations(_ctx: Ctx):
+    rng = random.Random(1619)
+    header = ["store_id", "city", "country", "latitude", "longitude", "monthly_orders", "avg_rating"]
+    check(len(STORE_CITIES) == 40, "40 cities")
+    check(len({c[0] for c in STORE_CITIES}) == 40, "city names unique")
+    rows = []
+    for i, (city, country, lat, lon) in enumerate(STORE_CITIES, start=1):
+        check(-90 <= lat <= 90 and -180 <= lon <= 180, "coordinate range")
+        orders = int(float("%.0f" % (9000.0 * math.exp(0.55 * normal(rng)))))
+        rating = clamp(4.05 + 0.35 * normal(rng), 3.0, 5.0)
+        rows.append(["S" + "%03d" % i, city, country, "%.2f" % lat, "%.2f" % lon, str(orders), "%.1f" % rating])
+    return header, rows
+
 
 # ── Dataset registry ─────────────────────────────────────────────────────────
 
@@ -1063,7 +1323,51 @@ DATASETS = [
         "500 orders with order and delivery dates written as M/D/YY.",
         build_order_deliveries, 1610,
     ),
-]
+    _synthetic(
+        "restaurant_visits", "Fictional restaurant visits",
+        "500 invented restaurant visits with day, meal, party size, seating, total bill, and tip.",
+        build_restaurant_visits, 1611,
+    ),
+    _synthetic(
+        "flower_measurements", "Fictional flower measurements",
+        "240 invented flowers from three species with calyx and petal sizes in centimetres.",
+        build_flower_measurements, 1612,
+    ),
+    _synthetic(
+        "monthly_riders", "Fictional monthly transit riders",
+        "Monthly riders in thousands for a fictional transit system, 2008 to 2022, with a trend and yearly seasonality.",
+        build_monthly_riders, 1613,
+    ),
+    _synthetic(
+        "retail_daily", "Fictional daily retail sales",
+        "Daily orders and revenue for three product categories of a fictional retailer, 2021 to 2023, with weekly and yearly seasonality.",
+        build_retail_daily, 1614,
+    ),
+    _synthetic(
+        "marketing_campaigns", "Fictional marketing campaigns",
+        "Quarterly spend, impressions, clicks, and revenue for six channels in four regions over 2022 and 2023.",
+        build_marketing_campaigns, 1615,
+    ),
+    _synthetic(
+        "country_panel", "Fictional country indicators",
+        "40 real country names with invented life expectancy, GDP per capita, and population every second year from 2000 to 2022. The indicator values are generated, not statistics.",
+        build_country_panel, 1616,
+    ),
+    _synthetic(
+        "exam_scores", "Fictional exam scores",
+        "800 invented students with school, prep course, study and sleep hours, and math, reading, and writing scores.",
+        build_exam_scores, 1617,
+    ),
+    _synthetic(
+        "patient_vitals", "Fictional patient vitals",
+        "700 invented patients with age, BMI, blood pressure, cholesterol, smoking status, region, and annual cost.",
+        build_patient_vitals, 1618,
+    ),
+    _synthetic(
+        "store_locations", "Fictional store network",
+        "40 invented stores placed at real city-centre coordinates, with monthly orders and average rating.",
+        build_store_locations, 1619,
+    ),]
 
 
 # ── Writers ──────────────────────────────────────────────────────────────────
