@@ -73,6 +73,11 @@ export const TOPIC_PREREQUISITES: PrerequisiteMap = {
   'String & Datetime Ops': ['MultiIndex Objects'],
   'Pandas Case Studies': ['String & Datetime Ops'],
 
+  // EDA & Visualization
+  // Plotting is one strand: Matplotlib is the base, and the advanced note builds on it.
+  'Matplotlib': ['Pandas Case Studies'],
+  'Advanced Matplotlib': ['Matplotlib'],
+
   // ── OOP & Advanced Python ─────────────────────────────────────────────
   // Two strands off the OOP base. The class strand is linear; the advanced
   // strand (file handling → exceptions → iterators → decorators) builds on

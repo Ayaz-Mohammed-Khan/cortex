@@ -1,0 +1,246 @@
+{
+  "questions": [
+    {
+      "type": "mcq",
+      "concept": "chart-choice",
+      "difficulty": "easy",
+      "question": "You want to show how monthly ridership changed across five years. Which chart fits the question best?",
+      "options": [
+        "A pie chart with one slice per year, because slices show how the total divides across years.",
+        "A scatter plot with the month number on the y axis, because scatter plots work for any two columns.",
+        "A histogram of ridership values, because it shows every value at once.",
+        "A line plot with time on the x axis, because the line makes the direction of change visible."
+      ],
+      "answer": 3,
+      "explanation": "A line plot joins ordered points, so the eye follows the trend. A pie chart shows shares of one whole, not change over time. A histogram counts values and discards their order. A scatter plot can place the points but does not connect them into a trend the reader can follow.",
+      "misconception": "Line plots are the standard chart for a value that changes over ordered time steps."
+    },
+    {
+      "type": "mcq",
+      "concept": "data-kinds",
+      "difficulty": "easy",
+      "question": "Which column of the restaurant data is categorical rather than numerical?",
+      "options": [
+        "`party_size`, because it only takes the whole numbers 1 to 6 and therefore repeats often.",
+        "`seating`, because it holds a few repeating labels such as Indoor, Patio, and Bar.",
+        "`tip`, because it is rounded to two decimals and therefore behaves like a label.",
+        "`total_bill`, because each bill is tied to one visit and so works as an identifier."
+      ],
+      "answer": 1,
+      "explanation": "`seating` holds labels. `party_size` is a discrete numerical count, and `tip` and `total_bill` are continuous numbers. Having few distinct values or whole numbers does not make a column categorical, because you can still add and compare the numbers.",
+      "misconception": "A small set of whole numbers is still numerical."
+    },
+    {
+      "type": "mcq",
+      "concept": "univariate-bivariate",
+      "difficulty": "easy",
+      "question": "A chart shows `total_bill` on the x axis, `tip` on the y axis, and dot color for `party_size`. What kind of analysis is it?",
+      "options": [
+        "Univariate, because every dot is a single visit.",
+        "Bivariate, because a scatter plot can only ever show two variables.",
+        "Multivariate, because three variables share one chart.",
+        "Univariate, because only the tip is the quantity of interest."
+      ],
+      "answer": 2,
+      "explanation": "Counting the variables encoded in the chart gives the answer: two positions plus one color is three variables. A scatter plot is bivariate by default, but size and color can add more variables.",
+      "misconception": "A scatter plot is not limited to two variables."
+    },
+    {
+      "type": "mcq",
+      "concept": "scatter-vs-plot",
+      "difficulty": "medium",
+      "question": "A cell draws 200,000 dots that all share one color and size. Which call is the better fit?",
+      "options": [
+        "`plt.scatter(x, y)`, because only `scatter` can draw unconnected dots without joining them with a line.",
+        "`plt.bar(x, y)`, because bars handle large row counts better than any dot-based chart.",
+        "`plt.plot(x, y, \"o\")`, because it draws plain dots faster than `scatter` when every dot looks alike.",
+        "`plt.hist(x, y)`, because a histogram bins the rows for you and handles big data easily."
+      ],
+      "answer": 2,
+      "explanation": "`plt.plot` with the `\"o\"` format draws one set of markers with a single style, which is faster than building a separate artist per dot. `scatter` is the right tool when size or color must vary per point. Bars and histograms answer different questions.",
+      "misconception": "`plt.scatter` is not the only way to draw dots."
+    },
+    {
+      "type": "mcq",
+      "concept": "truncated-axes",
+      "difficulty": "medium",
+      "question": "A bar chart of average tip by seating uses a value axis that starts at 5.0, so the Patio bar looks twice as tall as the Bar bar. What is the problem?",
+      "options": [
+        "Bar length encodes the value, so a cut-off baseline exaggerates the gap between the bars.",
+        "Nothing is wrong, because zooming in is the best way to show small differences between bars.",
+        "The bars should be pie slices, because pie charts do not need a baseline.",
+        "The chart needs a logarithmic scale on the category axis to be accurate."
+      ],
+      "answer": 0,
+      "explanation": "The reader compares bar lengths, so the baseline must be zero. With the axis starting at 5.0, a difference of a few cents looks large. If small differences matter, use a plot that does not encode value as length, and state the values.",
+      "misconception": "Truncated bar axes mislead the reader."
+    },
+    {
+      "type": "mcq",
+      "concept": "pie-vs-bar",
+      "difficulty": "medium",
+      "question": "Revenue is split across nine channels, and several have shares between 9 and 12 percent. Which chart should you use?",
+      "options": [
+        "A pie chart with nine labeled slices, because a pie shows each share of the whole at once.",
+        "A pie chart with `explode` on every slice, so each one is pulled out and stands apart.",
+        "A sorted bar chart, because people compare lengths more accurately than angles and nine slices are hard to tell apart.",
+        "A line plot with the channels on the x axis, because the line connects the shares into one shape."
+      ],
+      "answer": 2,
+      "explanation": "Pie charts suit a few clearly different shares. With nine close slices, the reader cannot rank them by angle. A sorted bar chart shows the order at once. A line plot would imply an order between unordered channels.",
+      "misconception": "Pie charts do not work for many close categories."
+    },
+    {
+      "type": "mcq",
+      "concept": "tick-rotation",
+      "difficulty": "easy",
+      "question": "Twenty-four category labels overlap on the x axis of a bar chart. Which fix keeps the labels readable?",
+      "options": [
+        "Call `plt.xticks(rotation=60, ha=\"right\")` and `plt.tight_layout()`, or use horizontal bars.",
+        "Call `plt.xlim(0, 5)` so that fewer labels have to fit on the screen at one time.",
+        "Set `log=True` so that the labels are spaced out on a logarithmic scale.",
+        "Call `plt.grid(True)` so that each label gets its own guide line and stops colliding."
+      ],
+      "answer": 0,
+      "explanation": "Rotation with right alignment places each label under its bar, and `tight_layout` stops the edges from being cut off. Horizontal bars are the alternative for long names. Axis limits hide bars, `log` only changes the count axis of a histogram, and a grid does not move text.",
+      "misconception": "Overlapping labels are fixed by rotation or by horizontal bars."
+    },
+    {
+      "type": "mcq",
+      "concept": "histogram-bins",
+      "difficulty": "medium",
+      "question": "A histogram of exam scores with 3 bins looks like three blocks, and one with 60 bins looks jagged. What should you do?",
+      "options": [
+        "Always use 60 bins, because more bins always means more information about the data.",
+        "Try several bin counts and keep one that shows the shape without chasing noise.",
+        "Use 3 bins, because fewer bins always give a cleaner and more honest summary.",
+        "Switch to a pie chart, because histograms cannot handle test scores at all."
+      ],
+      "answer": 1,
+      "explanation": "Too few bins hide the shape, and too many make every small fluctuation look like structure. Comparing a few settings is normal practice. No single bin count is correct for all data.",
+      "misconception": "The bin count is a choice that changes the story."
+    },
+    {
+      "type": "mcq",
+      "concept": "log-scale",
+      "difficulty": "hard",
+      "question": "In a histogram of campaign revenue, one tall bar hides the short bars on the right. What does `log=True` change?",
+      "options": [
+        "It takes the logarithm of the revenue values, so the bins are spaced on a log axis.",
+        "It puts the counts on a logarithmic axis, so short bars become visible.",
+        "It removes campaigns with extreme revenue, so the long tail stops dominating the chart.",
+        "It converts frequencies to percentages, so every bar fits on the same axis."
+      ],
+      "answer": 1,
+      "explanation": "`log=True` applies to the count axis only. The bins and the data are unchanged and no rows are dropped. A log scale compresses large counts and lifts small ones, which is why sparse bins in a skewed distribution show up.",
+      "misconception": "`log=True` rescales the count axis, not the data."
+    },
+    {
+      "type": "mcq",
+      "concept": "plt-show",
+      "difficulty": "easy",
+      "question": "A script calls `plt.show()` and then `plt.savefig(\"chart.png\")`. The saved image is blank. Why?",
+      "options": [
+        "`savefig` can only write `.pdf` files once a figure has been shown on screen.",
+        "`show` locks the figure file, so the window must be closed before you save it.",
+        "The `dpi` argument is missing, so the image has zero pixels.",
+        "`show` can clear the figure, so it is empty when `savefig` runs."
+      ],
+      "answer": 3,
+      "explanation": "In many setups, `plt.show()` finishes and clears the current figure. Calling `savefig` first writes the real drawing. File formats and `dpi` are not the cause.",
+      "misconception": "Save before you show."
+    },
+    {
+      "type": "mcq",
+      "concept": "limiting-axes",
+      "difficulty": "medium",
+      "question": "A sensor line has readings near 22, plus one faulty reading of 400. You set `plt.ylim(15, 30)`. What is the right way to present the chart?",
+      "options": [
+        "Leave the title unchanged, because the faulty reading was a mistake and so does not matter.",
+        "Remove the axis limits again, because limits are only meant for debugging the code.",
+        "Convert the line to a pie chart, so that the outlier becomes a visible slice.",
+        "Keep the limits and say in a caption that one reading was cut off."
+      ],
+      "answer": 3,
+      "explanation": "Limits make the small movements readable, but they hide data. The honest approach is to say what was cut off. Removing the limits brings back the flattened view, and a pie chart does not fit time series data.",
+      "misconception": "Zooming is fine when you say so."
+    },
+    {
+      "type": "scenario",
+      "concept": "scatter-reading",
+      "difficulty": "hard",
+      "scenario": "The dataset is generated, so the pattern describes only the exercise data.",
+      "question": "The scatter plot of sleep hours against math score shows no tilt and a correlation near zero. What is the correct reading?",
+      "options": [
+        "Sleep hours cause math scores to stay flat, so sleep is irrelevant to education.",
+        "There is no clear linear association in this dataset, and the chart makes no claim about cause.",
+        "The plot is broken, because every scatter plot must rise or fall.",
+        "Students who sleep more must study less, because the dots are spread evenly."
+      ],
+      "answer": 1,
+      "explanation": "A flat cloud means the two numbers do not move together in a straight-line pattern in this data. It does not prove that sleep is irrelevant in general, and it does not imply anything about study time.",
+      "misconception": "A missing pattern is a result, not a failed chart."
+    },
+    {
+      "type": "mcq",
+      "concept": "bar-grouped",
+      "difficulty": "medium",
+      "question": "You compare 2022 and 2023 revenue for each channel. In the bar code, the two series are offset by plus and minus half the width. What would happen if you gave both series the same x positions?",
+      "options": [
+        "The bars would overlap, so one year would hide the other.",
+        "Matplotlib would raise an error, because positions must be unique.",
+        "Matplotlib would average the two series automatically, so one bar per channel would appear.",
+        "The bars would stack, because `plt.bar` stacks series by default."
+      ],
+      "answer": 0,
+      "explanation": "Without the offsets, both sets of bars start at the same x positions and overlap. Matplotlib does not average or stack on its own; stacking needs the `bottom` argument.",
+      "misconception": "Side-by-side bars need explicit offsets."
+    },
+    {
+      "type": "mcq",
+      "concept": "stacked-bar",
+      "difficulty": "hard",
+      "question": "In a stacked bar chart of revenue per channel, split by region, which segment is easiest to compare across bars?",
+      "options": [
+        "The bottom segment, because it shares one baseline across all bars.",
+        "The top segment, because it is drawn last and therefore stands out.",
+        "Every segment equally, because the colors tell them apart.",
+        "The middle segments, because they are surrounded by other segments."
+      ],
+      "answer": 0,
+      "explanation": "Only the bottom segment starts at zero on every bar, so its lengths compare directly. Upper segments start at different heights, so their lengths are harder to compare by eye. If the regional comparison matters, use grouped bars.",
+      "misconception": "Stacking helps with totals, not with comparing the upper parts."
+    },
+    {
+      "type": "card",
+      "concept": "plot-anatomy",
+      "difficulty": "medium",
+      "question": "Name five choices you make to turn a bare line into a readable chart.",
+      "answer": "Label the axes with `plt.xlabel` and `plt.ylabel`, add a title with `plt.title`, choose colors and line styles on purpose, label each series and add a legend with `plt.legend`, and consider a light grid with `plt.grid`. Limit the axes only when you say so.",
+      "explanation": "Readable charts answer what is measured, in which unit, and which series is which."
+    },
+    {
+      "type": "card",
+      "concept": "chart-selection",
+      "difficulty": "hard",
+      "question": "Pick a chart for each question: change over time, comparison of categories, spread of one number, and relationship between two numbers. Give one pitfall for each.",
+      "answer": "Line plot for change over time (unordered x values tangle the line); bar chart for comparing categories (a value axis that does not start at zero misleads); histogram for the spread of one number (the bin count can hide or invent shape); scatter plot for the relationship between two numbers (an association is not a cause).",
+      "explanation": "The question comes first, and the chart follows from it."
+    },
+    {
+      "type": "mcq",
+      "concept": "style-sheets",
+      "difficulty": "easy",
+      "question": "You want one chart in the `ggplot` look without changing the look of every later chart. Which code does that?",
+      "options": [
+        "`plt.style.use(\"ggplot\")` at the top of the notebook, because the style then applies once.",
+        "`plt.style.available = [\"ggplot\"]`, because it limits the style list.",
+        "`plt.title(\"ggplot\")`, because the title selects the style.",
+        "`with plt.style.context(\"ggplot\"):` around the plotting code, because the style ends with the block."
+      ],
+      "answer": 3,
+      "explanation": "`plt.style.use` changes the defaults for every figure that follows. The context manager restores the earlier defaults when the block ends. `style.available` is a read-only list, and a title is text.",
+      "misconception": "`style.use` is not temporary."
+    }
+  ]
+}

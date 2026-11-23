@@ -67,6 +67,7 @@ _REGRESSION = _track("Regression", "10")
 # which leads the Regression track, so they resolve to the same 10 folder.
 _ML_FUNDAMENTALS = _track("Regression", "10")
 _NUMPY = _track("NumPy & Pandas", "03")
+_VIZ = _track("EDA & Visualization", "04")
 
 # Which track ASSETS/ folder each image belongs in. The statistics images are
 # split across the three Cortex statistics tracks to match where each note lives.
@@ -171,6 +172,10 @@ IMAGE_FOLDERS = {
     "long_vs_wide_melt.png": _NUMPY,
     "resample_up_down.png": _NUMPY,
     "rolling_window.png": _NUMPY,
+    # EDA & Visualization
+    "chart_choice_guide.png": _VIZ,
+    "matplotlib_figure_anatomy.png": _VIZ,
+    "matplotlib_two_interfaces.png": _VIZ,
 }
 
 # Fallback for any new image not yet mapped above.
@@ -3972,6 +3977,97 @@ def rolling_window():
     save(fig, "rolling_window.png")
 
 
+# ============================================================ EDA & visualization
+def chart_choice_guide():
+    """Five questions about data, each pointing to the chart that answers it."""
+    rows = [
+        ("How does a value change over time?", "Line plot", BLUE, "ordered x axis, one line per series"),
+        ("How do categories compare?", "Bar chart", ORANGE, "start the value axis at zero"),
+        ("How is one number spread out?", "Histogram", GREEN, "pick the bin count on purpose"),
+        ("Do two numbers move together?", "Scatter plot", PURPLE, "size or color adds a third variable"),
+        ("What share does each part take?", "Pie chart", RED, "only a few slices, labeled"),
+    ]
+    fig, ax = plt.subplots(figsize=(10, 5.2))
+    ax.set_xlim(0, 10)
+    ax.set_ylim(0, 5.4)
+    ax.axis("off")
+    ax.grid(False)
+    for i, (question, chart, color, hint) in enumerate(rows):
+        y = 4.6 - i * 1.0
+        _mlbox(ax, 2.35, y, 4.3, 0.72, question, GREY, fs=11)
+        _mlarrow(ax, 4.55, y, 5.35, y)
+        _mlbox(ax, 6.35, y, 1.9, 0.72, chart, color, fs=11)
+        ax.text(7.5, y, hint, ha="left", va="center", fontsize=9.5, color="black")
+    ax.set_title("Start from the question, then pick the chart")
+    save(fig, "chart_choice_guide.png")
+
+
+def matplotlib_figure_anatomy():
+    """A small line chart with every named part pointed out."""
+    from matplotlib.patches import ConnectionPatch
+    fig = plt.figure(figsize=(10, 6))
+    ax = fig.add_axes([0.27, 0.2, 0.46, 0.58])
+    x = np.arange(1, 8)
+    ax.plot(x, [3, 4, 4.5, 6, 5.5, 7, 8], "-o", color=BLUE, lw=2, label="Series A")
+    ax.plot(x, [2.6, 3, 3.6, 3.4, 4.5, 5, 5.5], "-s", color=ORANGE, lw=2, label="Series B")
+    ax.set_xlabel("x label")
+    ax.set_ylabel("y label")
+    ax.set_title("Title")
+    ax.set_ylim(1.5, 8.5)
+    ax.legend(loc="lower right", frameon=True)
+    ax.grid(True, alpha=0.25)
+    fig.patches.append(plt.Rectangle((0.01, 0.02), 0.97, 0.96, transform=fig.transFigure,
+                                     fill=False, ec=GREY, lw=2, ls="--"))
+    fig.text(0.03, 0.94, "Figure (the whole canvas)", color=GREY, fontsize=11,
+             fontweight="bold", va="top")
+    # (label, label position in figure fraction, target, target coordinate system, color)
+    notes = [
+        ("Title", (0.80, 0.86), (0.62, 1.03), "axes fraction", RED),
+        ("Axes", (0.80, 0.72), (1.0, 0.85), "axes fraction", PURPLE),
+        ("Line and markers", (0.80, 0.58), (7, 5.5), "data", GREEN),
+        ("Legend", (0.80, 0.40), (0.96, 0.08), "axes fraction", ORANGE),
+        ("Tick labels", (0.80, 0.27), (0.88, -0.04), "axes fraction", GREY),
+        ("x axis label", (0.80, 0.13), (0.55, -0.14), "axes fraction", BLUE),
+        ("y axis label", (0.03, 0.50), (-0.13, 0.5), "axes fraction", BLUE),
+    ]
+    for text, pos, target, system, color in notes:
+        fig.text(pos[0], pos[1], text, color=color, fontweight="bold", fontsize=10.5,
+                 va="center", ha="left")
+        start = (pos[0] - 0.005, pos[1]) if pos[0] > 0.5 else (pos[0] + 0.115, pos[1])
+        fig.add_artist(ConnectionPatch(
+            start, target, "figure fraction", system, axesB=ax,
+            arrowstyle="-|>", color=color, lw=1.4, shrinkA=2, shrinkB=2))
+    save(fig, "matplotlib_figure_anatomy.png")
+
+def matplotlib_two_interfaces():
+    """pyplot functions on the current axes versus methods on named objects."""
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.4))
+    panels = [
+        ("pyplot interface", "pyplot keeps track of the current axes", BLUE,
+         ["plt.figure()", "plt.plot(x, y)", "plt.title(\"Sales\")", "plt.xlabel(\"Month\")", "plt.show()"],
+         "Short, good for one chart"),
+        ("Object-oriented interface", "you hold the Figure and Axes objects", GREEN,
+         ["fig, ax = plt.subplots()", "ax.plot(x, y)", "ax.set_title(\"Sales\")", "ax.set_xlabel(\"Month\")", "plt.show()"],
+         "Explicit, scales to many axes"),
+    ]
+    for ax, (title, sub, color, lines, foot) in zip(axes, panels):
+        ax.set_xlim(0, 10)
+        ax.set_ylim(0, 10)
+        ax.axis("off")
+        ax.grid(False)
+        ax.set_title(title, color=color)
+        ax.text(5, 9.2, sub, ha="center", va="center", fontsize=10, color="black")
+        ax.add_patch(FancyBboxPatch((0.4, 2.2), 9.2, 6.0,
+                                    boxstyle="round,pad=0.02,rounding_size=0.25",
+                                    facecolor="#F4F4F4", edgecolor=color, lw=2))
+        for j, line in enumerate(lines):
+            ax.text(0.9, 7.4 - j * 1.1, line, family="monospace", fontsize=10.5,
+                    ha="left", va="center")
+        ax.text(5, 1.2, foot, ha="center", va="center", fontsize=10.5, color=color,
+                fontweight="bold")
+    save(fig, "matplotlib_two_interfaces.png")
+
+
 if __name__ == "__main__":
     bernoulli_pmf()
     binomial_shapes()
@@ -4093,4 +4189,8 @@ if __name__ == "__main__":
     pivot_table_fold()
     resample_up_down()
     rolling_window()
+    # eda & visualization
+    chart_choice_guide()
+    matplotlib_figure_anatomy()
+    matplotlib_two_interfaces()
     print("\nAll diagrams generated.")
