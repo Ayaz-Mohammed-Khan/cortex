@@ -17,7 +17,7 @@ import os
 import re
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.patches import Patch, FancyBboxPatch, Circle, Ellipse, Polygon
+from matplotlib.patches import Patch, FancyBboxPatch, Circle, Ellipse, Polygon, Rectangle
 from scipy import stats
 
 # ----------------------------------------------------------------------------- setup
@@ -176,6 +176,8 @@ IMAGE_FOLDERS = {
     "chart_choice_guide.png": _VIZ,
     "matplotlib_figure_anatomy.png": _VIZ,
     "matplotlib_two_interfaces.png": _VIZ,
+    "seaborn_figure_vs_axes_level.png": _VIZ,
+    "seaborn_plot_families.png": _VIZ,
 }
 
 # Fallback for any new image not yet mapped above.
@@ -4068,6 +4070,66 @@ def matplotlib_two_interfaces():
     save(fig, "matplotlib_two_interfaces.png")
 
 
+def seaborn_figure_vs_axes_level():
+    """Axes-level functions draw onto one Axes; figure-level functions build a grid of Axes."""
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.6))
+    for ax in axes:
+        ax.set_xlim(0, 10)
+        ax.set_ylim(0, 10)
+        ax.axis("off")
+        ax.grid(False)
+    ax = axes[0]
+    ax.set_title("Axes-level", color=BLUE)
+    ax.text(5, 9.3, "scatterplot, lineplot, histplot, boxplot", ha="center", fontsize=9.5)
+    _mlbox(ax, 5, 7.6, 7.0, 1.0, "sns.scatterplot(data=df, x=..., ax=ax)", BLUE, fs=9)
+    _mlarrow(ax, 5, 7.0, 5, 6.0)
+    ax.add_patch(FancyBboxPatch((1.5, 2.6), 7.0, 3.3, boxstyle="round,pad=0.02,rounding_size=0.2",
+                                facecolor="#F4F4F4", edgecolor="black", lw=1.2))
+    ax.text(5, 5.35, "Your Figure", ha="center", fontsize=9, color=GREY)
+    ax.add_patch(Rectangle((3.0, 2.95), 4.0, 2.0, facecolor="white", edgecolor=BLUE, lw=2))
+    ax.text(5, 3.95, "one Axes\n(you create it)", ha="center", va="center", fontsize=9.5)
+    ax.text(5, 1.5, "Returns an Axes. Combine freely\nwith other Matplotlib calls.", ha="center",
+            fontsize=9.5, color=BLUE, fontweight="bold")
+    ax = axes[1]
+    ax.set_title("Figure-level", color=GREEN)
+    ax.text(5, 9.3, "relplot, displot, catplot, lmplot", ha="center", fontsize=9.5)
+    _mlbox(ax, 5, 7.6, 7.0, 1.0, "sns.relplot(data=df, x=..., col=...)", GREEN, fs=9)
+    _mlarrow(ax, 5, 7.0, 5, 6.0)
+    ax.add_patch(FancyBboxPatch((0.8, 2.6), 8.4, 3.3, boxstyle="round,pad=0.02,rounding_size=0.2",
+                                facecolor="#F4F4F4", edgecolor=GREEN, lw=2))
+    ax.text(5, 5.55, "FacetGrid (owns the Figure)", ha="center", fontsize=9, color=GREEN)
+    for k in range(3):
+        ax.add_patch(Rectangle((1.2 + k * 2.7, 2.95), 2.3, 2.0, facecolor="white", edgecolor=GREEN, lw=1.6))
+        ax.text(2.35 + k * 2.7, 3.95, f"Axes {k + 1}", ha="center", va="center", fontsize=9)
+    ax.text(5, 1.5, "Returns a FacetGrid. Makes its own\nFigure, so use col, row, and height.", ha="center",
+            fontsize=9.5, color=GREEN, fontweight="bold")
+    save(fig, "seaborn_figure_vs_axes_level.png")
+def seaborn_plot_families():
+    """The six Seaborn plot families, the question each answers, and its main functions."""
+    fig, ax = plt.subplots(figsize=(10.5, 5.6))
+    ax.set_xlim(0, 12)
+    ax.set_ylim(0, 6.4)
+    ax.axis("off")
+    ax.grid(False)
+    cards = [
+        ("Relational", BLUE, "How do two numbers relate?", "scatterplot, lineplot, relplot"),
+        ("Distribution", ORANGE, "How are the values spread?", "histplot, kdeplot,\nrugplot, displot"),
+        ("Categorical", GREEN, "How do groups compare?", "stripplot, swarmplot, boxplot,\nviolinplot, barplot, catplot"),
+        ("Regression", RED, "What line fits the points?", "regplot, lmplot, residplot"),
+        ("Matrix", PURPLE, "Where are the big cells?", "heatmap, clustermap"),
+        ("Multi-plot grids", GREY, "Many panels from one call?", "FacetGrid, pairplot, PairGrid,\njointplot, JointGrid"),
+    ]
+    for i, (name, color, question, funcs) in enumerate(cards):
+        col, row = i % 3, i // 3
+        x0, y0 = 0.3 + col * 3.9, 3.4 - row * 3.2
+        ax.add_patch(FancyBboxPatch((x0, y0), 3.5, 2.8, boxstyle="round,pad=0.02,rounding_size=0.15",
+                                    facecolor="white", edgecolor=color, lw=2.2))
+        ax.add_patch(Rectangle((x0, y0 + 2.0), 3.5, 0.8, facecolor=color, edgecolor=color))
+        ax.text(x0 + 1.75, y0 + 2.4, name, ha="center", va="center", fontsize=12, color="white",
+                fontweight="bold")
+        ax.text(x0 + 1.75, y0 + 1.45, question, ha="center", va="center", fontsize=9.5, style="italic")
+        ax.text(x0 + 1.75, y0 + 0.6, funcs, ha="center", va="center", fontsize=8.8, family="monospace")
+    save(fig, "seaborn_plot_families.png")
 if __name__ == "__main__":
     bernoulli_pmf()
     binomial_shapes()
@@ -4193,4 +4255,6 @@ if __name__ == "__main__":
     chart_choice_guide()
     matplotlib_figure_anatomy()
     matplotlib_two_interfaces()
+    seaborn_figure_vs_axes_level()
+    seaborn_plot_families()
     print("\nAll diagrams generated.")

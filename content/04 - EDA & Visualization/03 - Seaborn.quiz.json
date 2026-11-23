@@ -1,0 +1,234 @@
+{
+  "questions": [
+    {
+      "type": "mcq",
+      "concept": "figure-vs-axes-level",
+      "difficulty": "easy",
+      "question": "You call `sns.histplot(data=df, x=\"math\", ax=axes[1])` inside a grid of subplots you built yourself. What kind of function is `histplot`?",
+      "options": [
+        "A figure-level function, because it can draw several panels once you pass a `col` argument to it.",
+        "A figure-level function, because it creates a Figure and returns a grid object you resize later.",
+        "An axes-level function, because it draws onto one Axes that you can supply with `ax=`.",
+        "An axes-level function, because it always draws onto the current Figure and ignores any `ax=` value."
+      ],
+      "answer": 2,
+      "explanation": "`histplot` is axes-level: it draws onto one Axes, either the current one or the one passed with `ax=`, and returns that Axes. Figure-level functions such as `displot` create their own Figure and cannot be placed with `ax=`. Axes-level functions do honor `ax=`; that is how they fit into a custom layout.",
+      "misconception": "Axes-level functions accept `ax=`; figure-level functions do not."
+    },
+    {
+      "type": "mcq",
+      "concept": "figure-vs-axes-level",
+      "difficulty": "medium",
+      "question": "You want one scatter panel per continent, with the same axes in every panel and the legend handled for you. Which call fits?",
+      "options": [
+        "`sns.scatterplot(data=df, x=\"gdp\", y=\"life\", col=\"continent\")`, because every plot function accepts `col`.",
+        "`sns.relplot(data=df, x=\"gdp\", y=\"life\", col=\"continent\")`, because figure-level functions split data into panels.",
+        "`sns.scatterplot(data=df, x=\"gdp\", y=\"life\", hue=\"continent\")`, because hue creates one panel per value.",
+        "`sns.relplot(data=df, x=\"gdp\", y=\"life\", figsize=(12, 4))`, because figsize sets how many panels appear."
+      ],
+      "answer": 1,
+      "explanation": "Only figure-level functions such as `relplot` support `col` and `row`. `scatterplot` is axes-level and has no facet arguments. `hue` colors points inside one panel instead of splitting them, and `figsize` is not an argument of a figure-level function; size is set by `height` and `aspect`.",
+      "misconception": "hue colors marks inside one chart; col and row create separate panels."
+    },
+    {
+      "type": "mcq",
+      "concept": "height-aspect",
+      "difficulty": "medium",
+      "question": "A `relplot` with `col_wrap=3`, `height=2.5`, and `aspect=1.2` is drawn. What does `aspect=1.2` control?",
+      "options": [
+        "The width of each panel as 1.2 times its height, so each panel is 3 inches wide.",
+        "The width of the whole Figure as 1.2 times the width of the default Figure.",
+        "The ratio of rows to columns, so there are 1.2 times as many rows as columns.",
+        "The height of each panel as 1.2 times its width, so panels are taller than wide."
+      ],
+      "answer": 0,
+      "explanation": "`height` is the height of one panel in inches, and `aspect` is width divided by height. With `height=2.5` and `aspect=1.2`, each panel is 3 inches wide. The Figure size follows from the panel size and the number of panels, so `figsize` is not used.",
+      "misconception": "aspect describes one panel, not the whole Figure."
+    },
+    {
+      "type": "scenario",
+      "concept": "hue-vs-facet",
+      "difficulty": "medium",
+      "scenario": "A scatter plot of tip against bill has 500 points and four colors for four days. The colors overlap so much that the pattern for each day is hard to see.",
+      "question": "What change helps most while keeping the comparison across days?",
+      "options": [
+        "Add `style` and `size` as well, so each point carries three more encodings and the groups separate.",
+        "Switch to `relplot` with `col=\"day\"`, so each day gets its own panel on the same axes.",
+        "Replace the scatter plot with a `barplot` of mean tip, since bars never overlap.",
+        "Lower the number of colors by merging days, which removes the comparison you needed."
+      ],
+      "answer": 1,
+      "explanation": "Facets give each group its own panel on shared axes, so overlap disappears and the groups remain comparable. More encodings make a crowded legend harder to read. A bar of means throws away the point-level pattern, and merging days loses the comparison the question asked for.",
+      "misconception": "More encodings on one chart do not fix overplotting."
+    },
+    {
+      "type": "mcq",
+      "concept": "kde",
+      "difficulty": "medium",
+      "question": "A density curve from `kdeplot` peaks at 0.06 on the y axis. What does that height mean?",
+      "options": [
+        "Six percent of the rows have exactly that value, so the peak is a share of the data.",
+        "Sixty rows have that value, because the vertical axis of a density curve counts rows.",
+        "The density at that value is 0.06, and the area under the whole curve equals 1.",
+        "The curve is wrong, because every height on a density plot must lie between 0 and 0.05."
+      ],
+      "answer": 2,
+      "explanation": "A density is not a count and not a probability of one exact value. The height can exceed 1 for narrow data, and the area under the whole curve is 1. The area over a range is the share of rows in that range.",
+      "misconception": "A KDE height is a density, not a count or a share."
+    },
+    {
+      "type": "mcq",
+      "concept": "histogram-bins",
+      "difficulty": "easy",
+      "question": "A histogram of exam scores looks jagged, with many tiny peaks that change each time you change the bins. What is the likely cause?",
+      "options": [
+        "The bins are too narrow, so each bar holds few rows and noise dominates the shape.",
+        "The bins are too wide, so each bar holds many rows and the shape is smoothed away.",
+        "The data is categorical, so a histogram can only draw one bar for each distinct value.",
+        "The `hue` argument is set, which forces every bar to be drawn with its own random height."
+      ],
+      "answer": 0,
+      "explanation": "Narrow bins hold few rows each, so counts jump around. Wide bins hide structure, which is the opposite symptom. Adjust `bins` or `binwidth` until the main shape is stable. Setting `hue` does not randomize heights.",
+      "misconception": "More bins do not mean more detail; past a point they only add noise."
+    },
+    {
+      "type": "scenario",
+      "concept": "strip-vs-swarm",
+      "difficulty": "medium",
+      "scenario": "You want to show every bill for each weekday. One dataset has 400 rows, and another has 40,000 rows from a point-of-sale system.",
+      "question": "Which plot choice is sensible?",
+      "options": [
+        "`swarmplot` for both, because it never hides a point and scales to any number of rows.",
+        "`stripplot` for both, because jitter hides a distribution shape and a swarm would only repeat it.",
+        "`stripplot` for 400 rows and `swarmplot` for 40,000, because swarms need more data to form.",
+        "`swarmplot` for 400 rows, and a box or violin plot for 40,000, since swarm points would crowd."
+      ],
+      "answer": 3,
+      "explanation": "A swarm plot moves points sideways until none overlap, which shows the shape for a few hundred points. At tens of thousands it becomes slow and the points run off the chart, so summarize with a box or violin plot instead. A strip plot is cheaper but still overlaps heavily at that size.",
+      "misconception": "Swarm plots do not scale; they are for small samples."
+    },
+    {
+      "type": "mcq",
+      "concept": "box-vs-violin",
+      "difficulty": "medium",
+      "question": "A group of patients has two distinct clusters of cholesterol values, one low and one high. Which statement about the plots is correct?",
+      "options": [
+        "A box plot shows both clusters clearly because it draws every point inside the box.",
+        "A box plot hides the two clusters in one box, while a violin plot shows two bulges.",
+        "A violin plot hides the clusters because its smoothing always merges them into one peak.",
+        "Both plots show two clusters equally, since both are built from the same five numbers."
+      ],
+      "answer": 1,
+      "explanation": "A box plot reduces the data to five numbers, so a median between two clusters looks like an ordinary center. A violin plot adds a density curve, which bulges at each cluster. Smoothing can merge peaks only when the bandwidth is too wide.",
+      "misconception": "A box plot cannot tell one hump from two."
+    },
+    {
+      "type": "mcq",
+      "concept": "box-whiskers",
+      "difficulty": "hard",
+      "question": "For one school, the first quartile of math scores is 45 and the third quartile is 60. A score of 90 is plotted as a separate dot. Why?",
+      "options": [
+        "It is above 82.5, the third quartile plus 1.5 times the interquartile range of 15, so it is an outlier.",
+        "It is above 75, the third quartile plus the interquartile range of 15, so it is an outlier.",
+        "It is above 60, the third quartile, and every value above the box is drawn as its own dot.",
+        "It is more than two standard deviations from the median, which is the whisker rule in Seaborn."
+      ],
+      "answer": 0,
+      "explanation": "The interquartile range is 60 minus 45, which is 15. The upper fence is 60 plus 1.5 times 15, which is 82.5. The whisker ends at the largest value at or below the fence, and anything above is an outlier. The rule uses the interquartile range, not standard deviations.",
+      "misconception": "The whisker rule is 1.5 times the interquartile range, not a standard deviation rule."
+    },
+    {
+      "type": "mcq",
+      "concept": "barplot-errorbar",
+      "difficulty": "medium",
+      "question": "`sns.barplot(data=df, x=\"day\", y=\"tip\")` shows bars with thin vertical lines. What do the bars and lines represent, and how do you remove the lines?",
+      "options": [
+        "The bar is the sum of tips and the line is the range; remove it with `estimator=None`.",
+        "The bar is the median of tips and the line is the standard error; remove it with `ci=False`.",
+        "The bar is the count of rows and the line is the maximum; remove it with `errorbar=None`.",
+        "The bar is the mean of tips and the line is a 95% interval; remove it with `errorbar=None`."
+      ],
+      "answer": 3,
+      "explanation": "`barplot` draws the mean by default and a bootstrapped 95% confidence interval as the line. Pass `errorbar=None` to remove it. Older code used `ci=None`, which newer versions deprecate. The `estimator` argument changes the summary, such as to the median, but `None` is not a valid way to hide the line.",
+      "misconception": "The thin line on a barplot is an uncertainty estimate, not the range of the data."
+    },
+    {
+      "type": "scenario",
+      "concept": "bar-vs-point",
+      "difficulty": "hard",
+      "scenario": "You compare mean tip across four days for lunch and dinner. The lunch and dinner means differ in level, and you care about whether the day-to-day pattern is similar.",
+      "question": "Which plot answers the question most directly?",
+      "options": [
+        "A `pointplot` with `x=\"day\"` and `hue=\"meal\"`, because joined dots make the shape of each pattern easy to compare.",
+        "A `countplot` with `hue=\"meal\"`, because it shows how many rows each group has and that settles the comparison.",
+        "A `barplot` with a y axis starting at 3, because bars cut off at the baseline show the pattern better.",
+        "A `stripplot` of every tip, because the individual points matter more than summaries of the groups."
+      ],
+      "answer": 0,
+      "explanation": "A point plot draws one dot per group and connects them, so the two lines show whether the pattern is parallel. Bars with a truncated baseline mislead about size. A count plot answers a different question, and a strip plot of raw tips does not summarize the pattern.",
+      "misconception": "Bar lengths are only honest when the axis starts at zero."
+    },
+    {
+      "type": "mcq",
+      "concept": "regplot-vs-lmplot",
+      "difficulty": "medium",
+      "question": "You want a separate fitted line for students who took a preparation course and students who did not, in one chart. Which call does that?",
+      "options": [
+        "`sns.regplot(data=df, x=\"hours\", y=\"math\", hue=\"prep_course\")`, because `regplot` accepts `hue` like every plot.",
+        "`sns.lmplot(data=df, x=\"hours\", y=\"math\", hue=\"prep_course\")`, because `lmplot` fits one line per group.",
+        "`sns.residplot(data=df, x=\"hours\", y=\"math\", hue=\"prep_course\")`, because residual plots fit each group.",
+        "`sns.lmplot(data=df, x=\"hours\", y=\"math\", ax=ax)`, because `lmplot` draws onto an Axes you pass in."
+      ],
+      "answer": 1,
+      "explanation": "`lmplot` is figure-level and supports `hue`, `col`, and `row`, fitting a line per group. `regplot` is axes-level and fits one line on the data it receives. `residplot` plots residuals, not fits, and `lmplot` does not accept `ax=`.",
+      "misconception": "regplot has no hue argument; use lmplot for per-group fits."
+    },
+    {
+      "type": "scenario",
+      "concept": "residual-plot",
+      "difficulty": "hard",
+      "scenario": "You fit a line of annual cost against age, then draw `residplot`. The residuals form a clear U shape around zero.",
+      "question": "What does the pattern tell you?",
+      "options": [
+        "The line fits well, because residuals centered on zero on average always mean a good fit.",
+        "The data has outliers, because a U shape appears whenever extreme points distort the line.",
+        "A straight line misses curvature in the data, so a curved model or a transformation is worth trying.",
+        "The confidence band is too wide, so more bootstrap samples would flatten the pattern to a line."
+      ],
+      "answer": 2,
+      "explanation": "Residuals from a least-squares line average to zero by construction, so that alone proves nothing. A systematic shape such as a U means the relationship is curved and the line is wrong in a repeatable way. Outliers produce isolated large residuals, not a smooth curve, and the band does not affect residuals.",
+      "misconception": "Zero average residual does not mean a good fit; look for patterns."
+    },
+    {
+      "type": "mcq",
+      "concept": "pairplot-pairgrid",
+      "difficulty": "medium",
+      "question": "You want histograms on the diagonal, scatter plots above it, and density contours below it. Which tool do you use?",
+      "options": [
+        "`sns.pairplot` with `kind=\"mixed\"`, because it picks histograms, scatter plots, and contours for you.",
+        "`sns.FacetGrid` with `col` and `row`, because it repeats a chart for each pair of columns.",
+        "`sns.jointplot` with `kind=\"hist\"`, because it places histograms and contours around a scatter plot.",
+        "`sns.PairGrid` with `map_diag`, `map_upper`, and `map_lower`, because each region takes its own plot."
+      ],
+      "answer": 3,
+      "explanation": "`PairGrid` lets you choose a different plot for the diagonal, upper, and lower regions. `pairplot` is a shortcut for common setups and does not offer that mix. `FacetGrid` splits by category, not by pairs of columns, and `jointplot` covers only two variables.",
+      "misconception": "pairplot is a preset of PairGrid, not a more flexible tool."
+    },
+    {
+      "type": "card",
+      "concept": "figure-vs-axes-level",
+      "difficulty": "hard",
+      "question": "Explain the difference between an axes-level and a figure-level Seaborn function, and say when you would choose each.",
+      "answer": "An axes-level function (such as scatterplot, histplot, or boxplot) draws onto one Axes, accepts ax=, and returns that Axes, so it fits into your own subplot layout. A figure-level function (such as relplot, displot, catplot, or lmplot) creates its own Figure through a grid object, supports col and row facets, is sized with height and aspect, and puts the legend outside. Choose axes-level to combine charts in a layout you control, and figure-level to split the data into panels automatically.",
+      "explanation": "The practical test: if you need ax=, use axes-level. If you need col or row, use figure-level."
+    },
+    {
+      "type": "card",
+      "concept": "chart-choice",
+      "difficulty": "hard",
+      "question": "A teammate asks how to compare a numeric column across five groups. Describe how you would pick among a strip plot, a box plot, a violin plot, and a bar plot, and what each hides.",
+      "answer": "A strip or swarm plot shows every row, so it hides nothing but gets crowded with many rows. A box plot summarizes with quartiles and outliers, so it scales to many groups but hides multiple peaks. A violin plot adds the density shape and reveals multiple peaks, but smoothing can mislead for small groups. A bar plot of means is the most compact but hides the spread and the shape entirely, and it must start at zero. Start with box or violin, and check raw points when the group is small.",
+      "explanation": "Match the plot to what the reader needs: individual values, a summary, a shape, or one number per group."
+    }
+  ]
+}

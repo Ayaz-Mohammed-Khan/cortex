@@ -77,6 +77,7 @@ export const TOPIC_PREREQUISITES: PrerequisiteMap = {
   // Plotting is one strand: Matplotlib is the base, and the advanced note builds on it.
   'Matplotlib': ['Pandas Case Studies'],
   'Advanced Matplotlib': ['Matplotlib'],
+  'Seaborn': ['Advanced Matplotlib'],
 
   // ── OOP & Advanced Python ─────────────────────────────────────────────
   // Two strands off the OOP base. The class strand is linear; the advanced

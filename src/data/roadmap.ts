@@ -656,7 +656,7 @@ export const spine: Step[] = [
       '3D, contour plots & heatmaps',
       'Relational & distribution plots',
       'KDE & matrix plots',
-      'Categorical & regression plots',
+      { label: 'Categorical & regression plots', at: 'Categorical plots: strip, swarm' },
       'FacetGrid, pairplot, jointplot',
       'Interactive charts with Plotly',
       'Dashboards with Dash',
