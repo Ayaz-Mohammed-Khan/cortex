@@ -78,6 +78,7 @@ export const TOPIC_PREREQUISITES: PrerequisiteMap = {
   'Matplotlib': ['Pandas Case Studies'],
   'Advanced Matplotlib': ['Matplotlib'],
   'Seaborn': ['Advanced Matplotlib'],
+  'Plotly & Dash': ['Seaborn'],
 
   // ── OOP & Advanced Python ─────────────────────────────────────────────
   // Two strands off the OOP base. The class strand is linear; the advanced

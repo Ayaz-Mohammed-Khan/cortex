@@ -178,6 +178,8 @@ IMAGE_FOLDERS = {
     "matplotlib_two_interfaces.png": _VIZ,
     "seaborn_figure_vs_axes_level.png": _VIZ,
     "seaborn_plot_families.png": _VIZ,
+    "plotly_figure_structure.png": _VIZ,
+    "dash_callback_flow.png": _VIZ,
 }
 
 # Fallback for any new image not yet mapped above.
@@ -4130,6 +4132,67 @@ def seaborn_plot_families():
         ax.text(x0 + 1.75, y0 + 1.45, question, ha="center", va="center", fontsize=9.5, style="italic")
         ax.text(x0 + 1.75, y0 + 0.6, funcs, ha="center", va="center", fontsize=8.8, family="monospace")
     save(fig, "seaborn_plot_families.png")
+def plotly_figure_structure():
+    """A Plotly figure is a list of traces (data) plus one layout, drawn together."""
+    fig, ax = plt.subplots(figsize=(10.5, 5.2))
+    ax.set_xlim(0, 12)
+    ax.set_ylim(0, 6)
+    ax.axis("off")
+    ax.grid(False)
+    ax.add_patch(FancyBboxPatch((0.3, 0.4), 6.6, 5.2, boxstyle="round,pad=0.02,rounding_size=0.15",
+                                facecolor="#F4F4F4", edgecolor="black", lw=1.4))
+    ax.text(3.6, 5.25, "go.Figure", ha="center", va="center", fontsize=12, fontweight="bold")
+    ax.add_patch(FancyBboxPatch((0.6, 2.55), 6.0, 2.35, boxstyle="round,pad=0.02,rounding_size=0.12",
+                                facecolor="white", edgecolor=BLUE, lw=2.2))
+    ax.text(0.85, 4.55, "data: a list of traces", ha="left", va="center", fontsize=10.5,
+            color=BLUE, fontweight="bold")
+    for k, (name, color) in enumerate([("go.Scatter", BLUE), ("go.Bar", ORANGE), ("go.Box", GREEN)]):
+        _mlbox(ax, 1.75 + k * 1.95, 3.65, 1.7, 0.8, name, color, fs=9.5)
+    ax.text(3.6, 2.9, "each trace holds its own x, y, name, and marker", ha="center",
+            va="center", fontsize=8.8, style="italic")
+    ax.add_patch(FancyBboxPatch((0.6, 0.65), 6.0, 1.6, boxstyle="round,pad=0.02,rounding_size=0.12",
+                                facecolor="white", edgecolor=RED, lw=2.2))
+    ax.text(0.85, 1.95, "layout: everything that is not data", ha="left", va="center",
+            fontsize=10.5, color=RED, fontweight="bold")
+    ax.text(3.6, 1.2, "title, axis titles and ranges, legend,\nbarmode, template, size", ha="center",
+            va="center", fontsize=9.5)
+    _mlarrow(ax, 7.0, 3.0, 8.3, 3.0)
+    ax.text(7.65, 3.35, "renders", ha="center", va="center", fontsize=9)
+    ax.add_patch(FancyBboxPatch((8.4, 1.0), 3.3, 4.0, boxstyle="round,pad=0.02,rounding_size=0.15",
+                                facecolor="white", edgecolor=GREEN, lw=2.2))
+    ax.text(10.05, 4.55, "Interactive chart", ha="center", va="center", fontsize=11,
+            color=GREEN, fontweight="bold")
+    for k, h in enumerate([1.0, 1.7, 1.3, 2.1]):
+        ax.add_patch(Rectangle((8.85 + k * 0.7, 1.45), 0.45, h, facecolor=ORANGE, edgecolor="black", lw=0.8))
+    ax.plot([8.85, 9.55, 10.25, 11.0], [2.4, 3.3, 2.9, 3.7], "-o", color=BLUE, lw=2, ms=4)
+    ax.text(10.05, 1.2, "hover, zoom, pan, save", ha="center", va="center", fontsize=8.8)
+    save(fig, "plotly_figure_structure.png")
+def dash_callback_flow():
+    """A Dash callback listens to component properties and writes another component's property."""
+    fig, ax = plt.subplots(figsize=(10.5, 5.0))
+    ax.set_xlim(0, 12)
+    ax.set_ylim(0, 6)
+    ax.axis("off")
+    ax.grid(False)
+    ax.text(1.9, 5.5, "Browser: Input", ha="center", va="center", fontsize=11, color=BLUE, fontweight="bold")
+    _mlbox(ax, 1.9, 4.3, 3.1, 1.3, "dcc.Dropdown\nid=\"country\"\nproperty: value", BLUE, fs=9.5)
+    _mlbox(ax, 1.9, 2.4, 3.1, 1.3, "dcc.Slider\nid=\"year\"\nproperty: value", BLUE, fs=9.5)
+    ax.add_patch(FancyBboxPatch((4.55, 1.2), 2.9, 3.6, boxstyle="round,pad=0.02,rounding_size=0.15",
+                                facecolor="#F4F4F4", edgecolor=ORANGE, lw=2.4))
+    ax.text(6.0, 5.5, "Server: callback", ha="center", va="center", fontsize=11, color=ORANGE, fontweight="bold")
+    ax.text(6.0, 4.15, "@app.callback", ha="center", va="center", fontsize=9.5, family="monospace")
+    ax.text(6.0, 3.0, "def update(country, year):\n    filter the data\n    build a figure\n    return fig", ha="center",
+            va="center", fontsize=8, family="monospace")
+    ax.text(10.1, 5.5, "Browser: Output", ha="center", va="center", fontsize=11, color=GREEN, fontweight="bold")
+    _mlbox(ax, 10.1, 3.0, 3.2, 1.5, "dcc.Graph\nid=\"chart\"\nproperty: figure", GREEN, fs=9.5)
+    _mlarrow(ax, 3.5, 4.1, 4.5, 3.6, BLUE)
+    _mlarrow(ax, 3.5, 2.6, 4.5, 2.7, BLUE)
+    _mlarrow(ax, 7.5, 3.0, 8.45, 3.0, ORANGE)
+    ax.text(4.0, 4.1, "value", ha="center", fontsize=8.5, color=BLUE)
+    ax.text(8.0, 3.3, "returned\nfigure", ha="center", fontsize=8.5, color=ORANGE)
+    ax.text(6.0, 0.45, "Changing an Input property in the page runs the function again and replaces the Output property",
+            ha="center", va="center", fontsize=9.5, style="italic")
+    save(fig, "dash_callback_flow.png")
 if __name__ == "__main__":
     bernoulli_pmf()
     binomial_shapes()
@@ -4257,4 +4320,6 @@ if __name__ == "__main__":
     matplotlib_two_interfaces()
     seaborn_figure_vs_axes_level()
     seaborn_plot_families()
+    plotly_figure_structure()
+    dash_callback_flow()
     print("\nAll diagrams generated.")

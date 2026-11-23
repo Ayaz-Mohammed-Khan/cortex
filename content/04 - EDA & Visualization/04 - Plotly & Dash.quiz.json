@@ -1,0 +1,219 @@
+{
+  "questions": [
+    {
+      "type": "mcq",
+      "concept": "plotly-vs-matplotlib",
+      "difficulty": "easy",
+      "question": "An analyst must share a chart of 800 exam results that stakeholders can explore by hovering to read each student's school and sleep hours. Which tool fits best?",
+      "options": [
+        "Matplotlib, because its default PNG output always renders faster than any browser chart and keeps the file small.",
+        "Seaborn, because its statistical defaults add hover boxes to every marker once you pass `hue` to the plot.",
+        "Matplotlib, because `plt.show()` in a notebook adds hover text for every column in the DataFrame by default.",
+        "Plotly, because its output is an HTML page where `hover_data` adds extra columns to each marker's hover box."
+      ],
+      "answer": 3,
+      "explanation": "Plotly draws in the browser with JavaScript, so each marker can carry a hover box built from `hover_name` and `hover_data`. Matplotlib and Seaborn produce static images unless an extra interactive backend is added, and `hue` only colors marks.",
+      "misconception": "Static plotting libraries do not add hover text just because the data has more columns."
+    },
+    {
+      "type": "mcq",
+      "concept": "figure-structure",
+      "difficulty": "easy",
+      "question": "You print `fig.to_dict().keys()` for any Plotly figure. Which two top-level parts do you see?",
+      "options": [
+        "`data`, a list of traces, and `layout`, which holds titles, axes, legend, and bar mode.",
+        "`traces`, a list of series, and `style`, which holds the colors and fonts of every marker.",
+        "`axes`, a list of coordinate systems, and `labels`, which holds every title and legend entry.",
+        "`rows`, a copy of the DataFrame, and `config`, which holds the mode bar buttons and the file name."
+      ],
+      "answer": 0,
+      "explanation": "Every figure is data plus layout. Each trace in `data` is one series with its own type and values, and `layout` holds everything that is not a series, such as `barmode`, axis titles, and the template.",
+      "misconception": "A figure does not store the DataFrame; each trace stores its own x and y arrays."
+    },
+    {
+      "type": "mcq",
+      "concept": "express-vs-graph-objects",
+      "difficulty": "medium",
+      "question": "You need a 3D surface of a damped ripple stored in a NumPy grid. Which approach works?",
+      "options": [
+        "`px.surface(grid)`, because Express has a one-call function for every trace type that graph objects offer.",
+        "`go.Figure(go.Surface(x=x, y=y, z=grid))`, because Express has no surface function and graph objects do.",
+        "`px.scatter_3d(grid)`, because a surface is a scatter plot with the marker size set to zero everywhere.",
+        "`go.Scatter(z=grid)`, because `go.Scatter` accepts a `z` array and draws a surface when it is 2D."
+      ],
+      "answer": 1,
+      "explanation": "Express covers the common DataFrame charts, while `go.Surface` and `go.Contour` take 2D arrays and are graph-objects charts. Both layers return the same `go.Figure`, so the choice depends on which trace type you need.",
+      "misconception": "Express wraps many graph objects but not all of them."
+    },
+    {
+      "type": "scenario",
+      "concept": "barmode",
+      "difficulty": "medium",
+      "scenario": "A marketing report shows revenue per channel, split into four regions. The reader's main question is which region performs best inside each channel.",
+      "question": "Which `barmode` serves that question?",
+      "options": [
+        "`stack`, because stacked pieces share one baseline and every region can be compared exactly.",
+        "`overlay`, because bars drawn on top of each other keep all four regions on one scale.",
+        "`group`, because side by side bars start at zero, so regions compare by bar height.",
+        "`relative`, because it converts every bar to a share and removes the need to compare heights."
+      ],
+      "answer": 2,
+      "explanation": "Grouped bars give each region its own baseline, so heights compare directly. In a stack only the bottom piece starts at zero, which makes the upper pieces hard to compare. Overlay hides bars behind each other when four series are present.",
+      "misconception": "Stacked bars show the total well but make upper segments hard to compare."
+    },
+    {
+      "type": "mcq",
+      "concept": "line-mode",
+      "difficulty": "easy",
+      "question": "In graph objects, how do you draw a line with a marker at every data point?",
+      "options": [
+        "Use `go.Line(...)` with `markers=True`, because lines have their own trace type in the library.",
+        "Use `go.Scatter(...)` with `mode=\"lines+markers\"`, because a line chart is a scatter trace with a mode.",
+        "Use `go.Scatter(...)` with `type=\"line\"`, because the `type` argument picks lines or markers.",
+        "Use `go.Bar(...)` with `mode=\"lines\"`, because bar traces draw a line when the bars have no width."
+      ],
+      "answer": 1,
+      "explanation": "Plotly has no separate line trace. `go.Scatter` draws markers, lines, or both depending on `mode`, which joins `lines`, `markers`, and `text` with plus signs.",
+      "misconception": "There is no `go.Line` trace; lines are a mode of the scatter trace."
+    },
+    {
+      "type": "scenario",
+      "concept": "facets",
+      "difficulty": "medium",
+      "scenario": "A facet plot of income against life expectancy has six panels, one per continent. The Oceania panel holds only a handful of points, and its trend looks steeper than the others.",
+      "question": "How should you read that panel?",
+      "options": [
+        "As the strongest relationship in the data, because a steeper slope always means a stronger effect.",
+        "As unreliable on its own, because few points make a slope unstable, so compare it with caution.",
+        "As a plotting error, because panels with different point counts should have been drawn with different axes.",
+        "As proof that Oceania behaves differently, because facets only show real group differences and never noise."
+      ],
+      "answer": 1,
+      "explanation": "Facets share axes, so panels compare fairly in position, but a panel with few points can show a slope that is mostly noise. Treat it as a hint to check, not as a finding.",
+      "misconception": "A visible difference between panels is not automatically a real difference between groups."
+    },
+    {
+      "type": "mcq",
+      "concept": "callback-ids",
+      "difficulty": "easy",
+      "question": "Why must every Dash component that a callback uses have a unique `id`?",
+      "options": [
+        "The `id` sets the CSS class, so duplicates would only change colors and nothing else in the app.",
+        "The `id` is the file name Dash uses to save the figure, so duplicates would overwrite the saved image.",
+        "The `id` names the component in the `Input` and `Output`, so Dash can find which property to read and write.",
+        "The `id` sets the display order on the page, so Dash can place the widgets in the order of their numbers."
+      ],
+      "answer": 2,
+      "explanation": "A callback connects components by `id` plus a property name, such as `(\"country\", \"value\")`. If two components shared an id, Dash could not tell which one the callback means.",
+      "misconception": "An id is a lookup key, not styling or ordering."
+    },
+    {
+      "type": "scenario",
+      "concept": "dash-server",
+      "difficulty": "medium",
+      "scenario": "A colleague wants to host a finished Dash dashboard on a free static site host that only serves HTML, CSS, and JavaScript files. The dashboard has a dropdown that filters a pandas table.",
+      "question": "What is the problem?",
+      "options": [
+        "The callback runs Python on the server, and a static host has no process to run it when the dropdown changes.",
+        "The dropdown component works only in a notebook, so a browser would never display it on any host.",
+        "A static host cannot serve the Bootstrap stylesheet, so the layout would fall apart before any filtering is tried.",
+        "Dash figures cannot contain more than one trace, so the filtered chart would show nothing after a change."
+      ],
+      "answer": 0,
+      "explanation": "Each change in a Dash input sends the new value to a Python process that runs the callback and returns a figure. A static host can only send files, so a Dash app needs a host that runs Python.",
+      "misconception": "A Dash app is a web server, not a static page."
+    },
+    {
+      "type": "mcq",
+      "concept": "static-snapshot",
+      "difficulty": "medium",
+      "question": "You export a Plotly chart with `fig.write_image(\"chart.png\")`. What does the PNG lose compared with `fig.write_html`?",
+      "options": [
+        "The data values, because a PNG cannot contain numbers and the chart is rebuilt from a default table.",
+        "The colors, because kaleido converts every figure to grayscale before it writes the image to disk.",
+        "The titles and axis labels, because only the plotted marks are saved and the layout is dropped.",
+        "The hover, zoom, pan, and legend toggles, because a picture is fixed pixels with no JavaScript behind it."
+      ],
+      "answer": 3,
+      "explanation": "A static image shows one view of the figure. Titles, colors, and values appear in the picture, but the interactions need the JavaScript that an HTML file carries. `write_image` also needs the `kaleido` package.",
+      "misconception": "Static export keeps what is drawn; it loses what the reader can do."
+    },
+    {
+      "type": "mcq",
+      "concept": "histogram-bins",
+      "difficulty": "hard",
+      "question": "A histogram of reading scores uses `fig.update_traces(xbins=dict(start=20, end=100, size=10))`. How many bars can it draw?",
+      "options": [
+        "Eight, because the range of 80 points divided by a bin size of 10 gives eight bins.",
+        "Ten, because a bin size of 10 always makes ten bars no matter what the start and end are.",
+        "Eighty, because `size` sets how many bars appear and the end minus the start gives the width.",
+        "One hundred, because the end value sets the number of bars and the start sets the first label."
+      ],
+      "answer": 0,
+      "explanation": "`xbins` sets the first edge, the last edge, and the bin width. The span from 20 to 100 is 80, and a width of 10 yields eight bins. Smaller widths add detail and noise.",
+      "misconception": "`size` is the bin width in data units, not the number of bins."
+    },
+    {
+      "type": "scenario",
+      "concept": "derived-rate",
+      "difficulty": "hard",
+      "scenario": "After merging store counts onto country populations, one large country has the most orders and the report headline says it is the best market.",
+      "question": "What is the better comparison?",
+      "options": [
+        "Rank by total orders, because a larger total always means a better market for the business.",
+        "Rank by the number of stores, because store count removes the effect of country size entirely.",
+        "Rank by latitude, because markets near the equator share one population density and compare fairly.",
+        "Rank by orders per million people, because a rate removes the advantage of a larger population."
+      ],
+      "answer": 3,
+      "explanation": "Totals grow with population, so large countries lead almost by default. A derived rate such as orders per million people puts countries of different sizes on one scale.",
+      "misconception": "Raw totals reward size, not performance."
+    },
+    {
+      "type": "mcq",
+      "concept": "coarse-cell-index",
+      "difficulty": "medium",
+      "question": "You round latitude and longitude to the nearest 10 degrees and join the two numbers into a text key. What does that key do?",
+      "options": [
+        "It gives every store a unique id, because two stores can never fall into the same square.",
+        "It groups nearby stores under one cell id, so counting per area becomes a normal group-by.",
+        "It converts the coordinates to kilometers, because rounding to 10 degrees fixes the distance exactly.",
+        "It validates the coordinates, because a rounded value outside the world range raises an error."
+      ],
+      "answer": 1,
+      "explanation": "Stores whose rounded coordinates match share a key, so `groupby` counts them per cell. The squares are crude, since a degree of longitude shrinks toward the poles, and real systems use geohash or H3.",
+      "misconception": "A coarse index groups points; it does not give each point a unique id."
+    },
+    {
+      "type": "mcq",
+      "concept": "deployment",
+      "difficulty": "medium",
+      "question": "A Dash file `app.py` defines `server = app.server`. Which command starts it in production?",
+      "options": [
+        "`python app.py`, because `app.run(debug=True)` is the recommended way to serve real traffic.",
+        "`gunicorn app.py:app`, because gunicorn expects a file name and the Dash object name.",
+        "`gunicorn app:server`, because the format is module name, a colon, and the Flask object.",
+        "`pip install app:server`, because the host installs the module from the requirements file."
+      ],
+      "answer": 2,
+      "explanation": "gunicorn takes `module:variable`, and Dash exposes its Flask app as `app.server`. The built-in server with `debug=True` is for local work, because debug mode exposes a code console.",
+      "misconception": "The development server and debug mode are not for production."
+    },
+    {
+      "type": "card",
+      "concept": "express-vs-graph-objects",
+      "difficulty": "hard",
+      "question": "Explain when you would choose Plotly Express over graph objects, and when graph objects, and what both return.",
+      "answer": "Start with Express: one call builds a chart from a DataFrame, splits by color or facet, and titles the axes. Use graph objects when you need a trace type Express lacks, such as a surface, or when you combine different trace types in one figure. Both return the same go.Figure, so you can build with Express and edit it afterward with update_layout or add_trace.",
+      "explanation": "The two layers are one model: Express creates graph objects for you."
+    },
+    {
+      "type": "card",
+      "concept": "callback-flow",
+      "difficulty": "hard",
+      "question": "Describe what happens, from the reader's click to the new chart, when a Dash dropdown changes.",
+      "answer": "The browser sends the new value of the dropdown property to the Dash server. Dash looks up the callbacks whose Input is that component id and property, runs the Python function with the value, and sends the returned figure back. The browser replaces the Output component's property, so the graph redraws without a page reload.",
+      "explanation": "Callbacks run on the server, which is why a dashboard needs a running Python process."
+    }
+  ]
+}
