@@ -158,7 +158,7 @@
       "question": "You draw two correlation heatmaps from different datasets with `imshow`, without setting `vmin` and `vmax`. Why might the same color mean different values?",
       "options": [
         "Each chart stretches its own minimum and maximum across the color range, so colors differ between charts.",
-        "`imshow` randomizes the color assignment on every call, so that no two heatmaps ever match.",
+        "`imshow` randomizes the color mapping on every call, so that no two heatmaps ever match.",
         "The color map changes with the figure size, so that larger figures always use darker colors.",
         "Correlations are recalculated by `imshow` using the visible area, so the numbers differ."
       ],

@@ -144,7 +144,7 @@ fig.update_traces(marker=dict(size=7, opacity=0.7))
 fig.show()
 ```
 
-![A scatter plot of math score against study hours with two colors for students who did and did not take a prep course, showing a rising trend](./ASSETS/plotly_scatter_hover.png)
+![A scatter plot of math score against study hours with two colors for students who did and did not take test prep, showing a rising trend](./ASSETS/plotly_scatter_hover.png)
 
 *Static snapshot of an interactive chart: on a live page you can hover, zoom, and pan.*
 
@@ -281,12 +281,12 @@ fig = px.box(
     x="school",
     y="math",
     color="prep_course",
-    title="Math score by school and prep course",
+    title="Math score by school and test prep",
 )
 fig.show()
 ```
 
-![Box plots of math score for four schools, each with two colored boxes for the prep course groups](./ASSETS/plotly_box.png)
+![Box plots of math score for four schools, each with two colored boxes for the test prep groups](./ASSETS/plotly_box.png)
 
 *Static snapshot of an interactive chart: on a live page you can hover, zoom, and pan.*
 
@@ -314,7 +314,7 @@ fig = px.histogram(
 fig.show()
 ```
 
-![Two overlaid histograms of math score for students with and without a prep course, with a box plot of each group above](./ASSETS/plotly_histogram_marginal.png)
+![Two overlaid histograms of math score for students with and without test prep, with a box plot of each group above](./ASSETS/plotly_histogram_marginal.png)
 
 *Static snapshot of an interactive chart: on a live page you can hover, zoom, and pan.*
 
@@ -329,7 +329,7 @@ with_prep = scores.loc[scores["prep_course"] == "Yes", "math"]
 without_prep = scores.loc[scores["prep_course"] == "No", "math"]
 fig = ff.create_distplot(
     [with_prep, without_prep],
-    ["Prep course", "No prep course"],
+    ["Test prep", "No test prep"],
     bin_size=4,
 )
 fig.show()

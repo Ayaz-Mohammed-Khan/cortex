@@ -172,7 +172,7 @@
       "type": "mcq",
       "concept": "regplot-vs-lmplot",
       "difficulty": "medium",
-      "question": "You want a separate fitted line for students who took a preparation course and students who did not, in one chart. Which call does that?",
+      "question": "You want a separate fitted line for students who took test prep and students who did not, in one chart. Which call does that?",
       "options": [
         "`sns.regplot(data=df, x=\"hours\", y=\"math\", hue=\"prep_course\")`, because `regplot` accepts `hue` like every plot.",
         "`sns.lmplot(data=df, x=\"hours\", y=\"math\", hue=\"prep_course\")`, because `lmplot` fits one line per group.",

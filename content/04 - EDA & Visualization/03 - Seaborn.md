@@ -214,6 +214,29 @@ plt.show()
 
 Countries with higher income per person tend to have higher life expectancy, though countries at similar income still differ widely. The legend sits to the right of the plot, which is the figure-level default.
 
+The cell below draws a similar chart with plain Matplotlib, so it runs on this page. Marker area comes from `s`, and each continent is one `scatter` call.
+
+```python
+import matplotlib.pyplot as plt
+
+panel = cortex_data("country_panel")
+latest = panel[panel["year"] == 2022]
+
+fig, ax = plt.subplots(figsize=(6, 4))
+for continent, group in latest.groupby("continent"):
+    ax.scatter(
+        group["gdp_per_capita"],
+        group["life_expectancy"],
+        s=group["population"] / group["population"].max() * 300 + 20,
+        alpha=0.7,
+        label=continent,
+    )
+ax.set_xlabel("GDP per capita")
+ax.set_ylabel("Life expectancy (years)")
+ax.legend(title="Continent", fontsize=8)
+plt.show()
+```
+
 ### Facets with col and row
 
 A **facet** is one panel of a grid that repeats the same chart for each value of a category. Only figure-level functions support it: pass `col` for one panel per value across the page, `row` for one per value down the page, or both for a grid. `col_wrap` breaks a long row of panels into several rows.
@@ -292,7 +315,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-![Three histograms: math scores in 15 bins, math scores split by preparation course as outlined steps, and the number of restaurant visits per day](./ASSETS/sb_hist_hue.png)
+![Three histograms: math scores in 15 bins, math scores split by test prep as outlined steps, and the number of restaurant visits per day](./ASSETS/sb_hist_hue.png)
 
 *Static snapshot of the cell above, drawn locally with seaborn 0.13.2.*
 
@@ -320,7 +343,7 @@ sns.displot(
 plt.show()
 ```
 
-![Four density charts of math scores, one per school, each with two shaded curves for students with and without the preparation course](./ASSETS/sb_displot_kde.png)
+![Four density charts of math scores, one per school, each with two shaded curves for students with and without test prep](./ASSETS/sb_displot_kde.png)
 
 *Static snapshot of the cell above, drawn locally with seaborn 0.13.2.*
 
@@ -577,7 +600,7 @@ plt.tight_layout()
 plt.show()
 ```
 
-![Left: box plots of math score for four schools, with two boxes per school for students with and without the preparation course. Right: violin plots of the same data with the two groups as left and right halves](./ASSETS/sb_box_violin.png)
+![Left: box plots of math score for four schools, with two boxes per school for students with and without test prep. Right: violin plots of the same data with the two groups as left and right halves](./ASSETS/sb_box_violin.png)
 
 *Static snapshot of the cell above, drawn locally with seaborn 0.13.2.*
 
@@ -730,7 +753,7 @@ sns.lmplot(data=sample, x="study_hours", y="math", hue="prep_course", height=4, 
 plt.show()
 ```
 
-![Scatter plot of math score against study hours with two fitted lines, one for students who took the preparation course and one for those who did not](./ASSETS/sb_lmplot.png)
+![Scatter plot of math score against study hours with two fitted lines, one for students who took test prep and one for those who did not](./ASSETS/sb_lmplot.png)
 
 *Static snapshot of the cell above, drawn locally with seaborn 0.13.2.*
 
