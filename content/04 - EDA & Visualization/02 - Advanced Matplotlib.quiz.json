@@ -1,0 +1,231 @@
+{
+  "questions": [
+    {
+      "type": "mcq",
+      "concept": "figure-axes",
+      "difficulty": "easy",
+      "question": "In `fig, ax = plt.subplots()`, what does `ax` represent?",
+      "options": [
+        "The whole canvas that can hold several charts, including their shared title.",
+        "One chart: the plotting area with its data, ticks, title, and labels.",
+        "A single number line, such as the x axis together with its tick labels.",
+        "The list of every line drawn so far, kept in the order it was drawn."
+      ],
+      "answer": 1,
+      "explanation": "`ax` is an Axes object, one chart. The Figure is the canvas that holds one or more Axes. The number lines are Axis objects inside an Axes, and the drawn lines are artists.",
+      "misconception": "The word axes names a chart, not the plural of axis."
+    },
+    {
+      "type": "mcq",
+      "concept": "figure-axes",
+      "difficulty": "medium",
+      "question": "A figure holds a grid of four charts. You want a title on only the top-left chart. Which call does that?",
+      "options": [
+        "`plt.title(\"Top left\")`, because pyplot always targets the first chart in a grid.",
+        "`fig.title(\"Top left\")`, because the Figure owns every title in the grid.",
+        "`axes.set_title(\"Top left\")`, because the array of Axes forwards the call to its first member.",
+        "`axes[0][0].set_title(\"Top left\")`, because the title belongs to that one Axes object."
+      ],
+      "answer": 3,
+      "explanation": "A title belongs to one Axes. The 2D array from `plt.subplots(2, 2)` is indexed as `axes[row][col]`. `plt.title` hits whichever chart is current, which is the last one created, and an array of Axes has no `set_title` method.",
+      "misconception": "pyplot functions act on the current chart, not the first."
+    },
+    {
+      "type": "mcq",
+      "concept": "two-interfaces",
+      "difficulty": "medium",
+      "question": "Which statement correctly compares the pyplot and object-oriented interfaces?",
+      "options": [
+        "pyplot calls act on the chart it tracks as current, while the object-oriented style calls methods on named variables.",
+        "The object-oriented interface is a separate library, so charts drawn with it cannot use any pyplot features at all.",
+        "pyplot is meant for 3D charts and the object-oriented interface for 2D charts, so 3D code needs `fig` and `ax`.",
+        "The two interfaces produce different file formats when you call `savefig`, because only pyplot knows about PNG."
+      ],
+      "answer": 0,
+      "explanation": "Both interfaces drive the same Matplotlib objects. pyplot hides them behind a notion of the current chart, and the object-oriented style keeps them in variables. Neither is tied to 2D or 3D, and both save the same formats.",
+      "misconception": "These are two ways to call one library."
+    },
+    {
+      "type": "mcq",
+      "concept": "subplot-indexing",
+      "difficulty": "medium",
+      "question": "You call `fig, axes = plt.subplots(2, 3)`. What is the cleanest way to draw the same kind of chart into all six Axes with a loop?",
+      "options": [
+        "Loop `for ax in axes:`, because iterating an array always visits each of its six Axes.",
+        "Loop `for ax in axes.flat:`, because it visits all six Axes in one pass across the grid.",
+        "Loop `for ax in fig:`, because a Figure is a list of its Axes.",
+        "Call `plt.plot` six times, because every call moves to the next free cell."
+      ],
+      "answer": 1,
+      "explanation": "The result is a 2 by 3 array, so iterating it directly gives two rows. `.flat` flattens it to six Axes. A Figure is not iterable that way, and `plt.plot` keeps drawing on the current chart.",
+      "misconception": "Iterating a 2D array of Axes yields rows, not charts."
+    },
+    {
+      "type": "mcq",
+      "concept": "shared-axes",
+      "difficulty": "medium",
+      "question": "Three panels show the same measurement for three groups, and the reader must judge which group has the largest values. What should you do?",
+      "options": [
+        "Give each panel its own y range, so every group fills its panel and the shapes are clearest.",
+        "Draw the three groups as pie charts, because pies always share one scale.",
+        "Share the y axis with `sharey=True`, so equal heights mean equal values in every panel.",
+        "Hide the tick labels, so that the reader cannot misread a scale."
+      ],
+      "answer": 2,
+      "explanation": "Panels with different scales hide differences, because a bar of the same height can mean different values. A shared axis makes the panels directly comparable. Hiding ticks removes the information needed to judge.",
+      "misconception": "Independent scales hurt comparison."
+    },
+    {
+      "type": "mcq",
+      "concept": "color-mapping",
+      "difficulty": "medium",
+      "question": "When should a scatter plot use a diverging color map such as `coolwarm` rather than a sequential one such as `viridis`?",
+      "options": [
+        "When the values run from low to high with no meaningful middle point.",
+        "When the points belong to unordered categories, so each needs its own distinct hue.",
+        "When the values have a meaningful midpoint such as zero, and the direction away from it matters.",
+        "When the chart will be printed in grey, since diverging maps keep their contrast in print."
+      ],
+      "answer": 2,
+      "explanation": "A diverging map has two hues that meet at a neutral middle, so it suits correlations or differences from a baseline. Sequential maps suit plain low-to-high values, and unordered categories need a qualitative map.",
+      "misconception": "Pick the color map from the structure of the values."
+    },
+    {
+      "type": "mcq",
+      "concept": "alpha",
+      "difficulty": "easy",
+      "question": "A scatter plot of 800 points shows only solid blobs where the points overlap. Which change shows where the points are densest?",
+      "options": [
+        "Increase `figsize`, so that the points spread out over more pixels and no longer touch.",
+        "Set `alpha` to a value below 1, so that overlapping translucent points look darker.",
+        "Use a bar chart, because bars never hide overlapping rows.",
+        "Add `plt.grid(True)`, so the grid marks the busy areas for the reader."
+      ],
+      "answer": 1,
+      "explanation": "Transparency stacks where points overlap, so dense areas look darker. A bigger canvas helps a little but does not encode density, and a grid does not highlight busy regions.",
+      "misconception": "Overlap hides density unless points are translucent."
+    },
+    {
+      "type": "mcq",
+      "concept": "surface-meshgrid",
+      "difficulty": "medium",
+      "question": "What does `np.meshgrid(x, y)` return, and why do you need it for a surface plot?",
+      "options": [
+        "The sorted union of both lists, so that the surface has one axis of evenly spaced values.",
+        "Two matrices of x and y coordinates, so a formula can be evaluated at every grid point at once.",
+        "A single flat list of coordinate pairs, so that `plot_surface` can loop over each pair in order.",
+        "The height values `z`, because the grid already contains the surface formula."
+      ],
+      "answer": 1,
+      "explanation": "`meshgrid` expands two one-dimensional lists into two matrices with matching shapes. NumPy arithmetic on those matrices gives `z` for every combination. The heights are computed afterward from your formula.",
+      "misconception": "`meshgrid` builds coordinates, not heights."
+    },
+    {
+      "type": "mcq",
+      "concept": "contour-reading",
+      "difficulty": "hard",
+      "question": "On a contour plot, the lines are packed tightly together in the upper-right region and widely spaced in the lower left. What does this say about the surface?",
+      "options": [
+        "The upper right is flat and the lower left is steep, because crowded lines always mean small changes.",
+        "The surface is the same everywhere, since contour lines always keep a fixed height gap.",
+        "The upper right is higher than the lower left, because crowded lines always sit at the top of a surface.",
+        "The upper right is steep and the lower left is gentle, because height changes fast where lines crowd."
+      ],
+      "answer": 3,
+      "explanation": "Each line marks a fixed height step, so many lines in a small area means a quick change in height, which is a steep slope. Spacing shows steepness, not which side is higher. The labels or a color bar say which way is up.",
+      "misconception": "Crowded contour lines mean steepness, not altitude."
+    },
+    {
+      "type": "scenario",
+      "concept": "contour-reading",
+      "difficulty": "hard",
+      "scenario": "You are inspecting `plt.contour` output with `plt.clabel` labels.",
+      "question": "A contour plot shows two closed rings, one inside the other, labeled 0.2, 0.4, 0.6 from the outside to the inside. What is at the center?",
+      "options": [
+        "A peak, because the heights increase toward the center.",
+        "A pit, because rings always surround the lowest point.",
+        "A saddle, because closed rings mark the point where two slopes cross.",
+        "A flat plateau, because evenly spaced rings mean no height change."
+      ],
+      "answer": 0,
+      "explanation": "The labels rise toward the center, so the center is a peak. If they fell toward the center, it would be a pit. A saddle shows lines crossing in an X shape, not nested rings.",
+      "misconception": "Read the labels before deciding peak or pit."
+    },
+    {
+      "type": "mcq",
+      "concept": "heatmap-scale",
+      "difficulty": "hard",
+      "question": "You draw two correlation heatmaps from different datasets with `imshow`, without setting `vmin` and `vmax`. Why might the same color mean different values?",
+      "options": [
+        "Each chart stretches its own minimum and maximum across the color range, so colors differ between charts.",
+        "`imshow` randomizes the color assignment on every call, so that no two heatmaps ever match.",
+        "The color map changes with the figure size, so that larger figures always use darker colors.",
+        "Correlations are recalculated by `imshow` using the visible area, so the numbers differ."
+      ],
+      "answer": 0,
+      "explanation": "By default, the colors stretch from the minimum to the maximum of that matrix. Fixing `vmin=-1` and `vmax=1` makes a color mean the same correlation on every chart.",
+      "misconception": "A color scale is only comparable when it is fixed."
+    },
+    {
+      "type": "mcq",
+      "concept": "heatmap-grid",
+      "difficulty": "medium",
+      "question": "Monthly ridership is stored in long form, with one row per year and month. Which step turns it into the grid a heatmap needs?",
+      "options": [
+        "`riders.sort_values(\"year\")`, because sorted rows form a grid of values on their own.",
+        "`riders.pivot_table(index=\"year\", columns=\"month\", values=\"riders_thousands\")`, with years as rows.",
+        "`riders.describe()`, because the summary table is already a grid of years and months.",
+        "`riders.plot(kind=\"pie\")`, because a pie chart organizes the values by year and month."
+      ],
+      "answer": 1,
+      "explanation": "A pivot table puts one category on each axis and one value in each cell, which is what `imshow` draws. Sorting keeps the long layout, and a summary table has statistics, not combinations.",
+      "misconception": "A heatmap needs a value per combination of two categories."
+    },
+    {
+      "type": "mcq",
+      "concept": "pandas-plot",
+      "difficulty": "medium",
+      "question": "What does `df.plot(kind=\"bar\")` return, and why does it matter?",
+      "options": [
+        "A list of numbers, because pandas computes the bar heights and hands them back to you.",
+        "Nothing, because pandas draws directly on the screen and keeps no object for you.",
+        "An `Axes` object, so you can keep customizing it with `ax.set_title` and other methods.",
+        "A new DataFrame with the bar heights, so that you can plot it again later."
+      ],
+      "answer": 2,
+      "explanation": "pandas calls Matplotlib and returns the Axes it drew on. You can also pass `ax=` to draw on an Axes you created. It does not return values or a table.",
+      "misconception": "pandas plotting is a thin layer over Matplotlib."
+    },
+    {
+      "type": "mcq",
+      "concept": "pandas-subplots",
+      "difficulty": "easy",
+      "question": "You want each column of a DataFrame in its own panel, with a shared time axis. Which call fits?",
+      "options": [
+        "`df.plot(subplots=True, sharex=True)`, which draws one panel per column.",
+        "`df.plot(kind=\"pie\")`, which splits columns into slices.",
+        "`df.plot(kind=\"scatter\")`, which places one column in each panel.",
+        "`df.plot(legend=False)`, which separates the columns into panels."
+      ],
+      "answer": 0,
+      "explanation": "`subplots=True` gives each column its own Axes, and `sharex=True` aligns their x axes. A pie shows one set of shares, scatter needs two named columns, and `legend=False` only hides the key.",
+      "misconception": "Several series do not have to share one chart."
+    },
+    {
+      "type": "card",
+      "concept": "projection-3d",
+      "difficulty": "medium",
+      "question": "How do you create a 3D chart, and when is a contour plot or color a better choice than 3D?",
+      "answer": "Create the Axes with `projection=\"3d\"`, for example `ax = fig.add_subplot(projection=\"3d\")`, and then use `scatter`, `plot`, or `plot_surface` with three coordinates. Choose a contour plot or a color for the third variable when a flat view is enough, because depth can hide points and makes exact values hard to read.",
+      "explanation": "A 3D view should earn its place with information a flat chart cannot carry."
+    },
+    {
+      "type": "card",
+      "concept": "surface-contour",
+      "difficulty": "hard",
+      "question": "Explain how a contour plot is related to a surface plot of the same function, and how to read steepness from it.",
+      "answer": "A contour plot is the surface viewed from above, with each line joining points of equal height. Lines that are close together mean a steep slope, lines that are far apart mean a gentle one, and closed rings surround a peak or a pit, which the labels or color bar tell apart.",
+      "explanation": "Both charts show one height value for each pair of x and y inputs, one with perspective and one with lines."
+    }
+  ]
+}
