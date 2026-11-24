@@ -424,7 +424,7 @@ print(grid.round(0).astype(int))
 ```
 ```text
 year   2018  2019  2020  2021  2022
-month                              
+month
 Jan     585   602   629   695   687
 Feb     624   624   649   679   717
 Mar     673   692   442   748   788
@@ -568,7 +568,7 @@ print(stats)
 ```
 ```text
           q1  median    q3   iqr  upper_fence
-school                                       
+school
 A       51.0    58.0  68.0  17.0         93.5
 B       47.0    55.0  62.0  15.0         84.5
 C       45.0    53.0  60.0  15.0         82.5
@@ -639,7 +639,7 @@ Thu    106
 Fri     85
 Name: count, dtype: int64
      mean  median
-day              
+day
 Fri  4.58    3.79
 Sat  5.62    4.67
 Sun  5.68    4.96
