@@ -33,6 +33,14 @@ Name files `NN - Name.md`, e.g. `03 - The Normal Distribution.md`.
 - Supported: `.png .jpg .jpeg .gif .svg .webp .avif`. Images are staged next to
   the note at build time so relative references resolve.
 
+## Quizzes
+
+- A note's recall quiz lives in a `QUIZZES/` folder next to the note (like
+  `ASSETS/`): `content/<NN - Category>/QUIZZES/<NN - Name>.quiz.json`, named
+  exactly like the note.
+- A bank placed beside the note, or one with no matching note, fails
+  `npm run check:quizzes` (which also runs in `prebuild`).
+
 ## Wikilinks and backlinks
 
 - Link to another note by its display name: `[[The Normal Distribution]]`.
