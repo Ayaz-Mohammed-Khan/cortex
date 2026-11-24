@@ -49,7 +49,7 @@ function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
-      if (entry.toUpperCase() === 'ASSETS') continue;
+      if (entry.toUpperCase() === 'ASSETS' || entry.toUpperCase() === 'QUIZZES') continue;
       walk(full, out);
     } else if (entry.toLowerCase().endsWith('.md')) {
       out.push(full);

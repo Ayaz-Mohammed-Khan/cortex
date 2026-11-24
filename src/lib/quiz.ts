@@ -1,10 +1,11 @@
 /**
  * Quiz model and build-time loader.
  *
- * Each note may carry a companion quiz authored as a sibling JSON file next to
- * the note: `NN - Name.md` pairs with `NN - Name.quiz.json`. The sync step
- * mirrors those files into `src/content/notes/` alongside the notes, so at
- * build time a note's quiz sits right beside its Markdown. This module reads
+ * Each note may carry a companion quiz authored as a JSON file in a `QUIZZES`
+ * folder next to the note (like `ASSETS` for images): `NN - Name.md` pairs with
+ * `QUIZZES/NN - Name.quiz.json`. The sync step mirrors those files into
+ * `src/content/notes/` with the same layout, so at build time a note's quiz
+ * sits in the `QUIZZES` folder beside its Markdown. This module reads
  * and validates that file and keys the result by the note's ROUTE, so both the
  * note page and the quiz island can look a quiz up the same way.
  *
@@ -18,6 +19,10 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+
+/** Folder (beside a category's notes) that holds the quiz banks, like `ASSETS`. */
+export const QUIZ_DIR_NAME = 'QUIZZES';
 
 /**
  * A single quiz question. Three kinds, chosen by the concept being tested:
@@ -192,9 +197,13 @@ export function parseQuiz(raw: unknown, errors: string[]): Quiz | null {
   return { questions };
 }
 
-/** Derive a note's quiz file path from its Markdown `filePath`. */
+/**
+ * Derive a note's quiz file path from its Markdown `filePath`:
+ * `<dir>/NN - Name.md` -> `<dir>/QUIZZES/NN - Name.quiz.json`.
+ */
 export function quizPathForNote(noteFilePath: string): string {
-  return noteFilePath.replace(/\.md$/i, '.quiz.json');
+  const file = basename(noteFilePath).replace(/\.md$/i, '.quiz.json');
+  return join(dirname(noteFilePath), QUIZ_DIR_NAME, file);
 }
 
 /**

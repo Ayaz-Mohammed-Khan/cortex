@@ -50,7 +50,7 @@ import {
   rmSync,
   statSync,
 } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getContentRoot, NOTES_TARGET_DIR } from '../src/lib/config.ts';
 
@@ -60,13 +60,18 @@ function isMarkdown(fileName: string): boolean {
 }
 
 /**
- * Case-insensitive `.quiz.json` check. A note's companion quiz lives beside it
- * as `NN - Name.quiz.json`; the file is staged next to the note so the build
- * can read a note's quiz from its own directory. Only the `.quiz.json` suffix
+ * Case-insensitive `.quiz.json` check. A note's companion quiz lives in the
+ * `QUIZZES` folder beside it as `QUIZZES/NN - Name.quiz.json`; the folder is
+ * mirrored so the build can read it next to the note. Only the `.quiz.json` suffix
  * is mirrored, so stray `.json` files in the vault are never copied.
  */
 function isQuizFile(fileName: string): boolean {
   return fileName.toLowerCase().endsWith('.quiz.json');
+}
+
+/** Case-insensitive `QUIZZES` folder check (the per-category quiz folder). */
+function isQuizDirectory(name: string): boolean {
+  return name.toUpperCase() === 'QUIZZES';
 }
 
 /**
@@ -160,7 +165,9 @@ function mirrorDirectory(
     }
 
     const isNote = isMarkdown(dirent.name);
-    const isQuiz = !isNote && isQuizFile(dirent.name);
+    // Banks are mirrored only from a `QUIZZES` folder (one convention, no
+    // fallback to a sibling location); check-quizzes rejects strays.
+    const isQuiz = !isNote && isQuizFile(dirent.name) && isQuizDirectory(basename(sourceDir));
     const isAsset = !isNote && !isQuiz && isImageAsset(dirent.name);
     if (!isNote && !isQuiz && !isAsset) {
       // Not a note, a quiz, or an image asset → never copied.

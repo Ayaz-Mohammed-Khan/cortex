@@ -143,7 +143,7 @@ export interface LoadedSite {
   backlinks: Map<string, BacklinkRef[]>;
   /**
    * Per-note quizzes, keyed by note route. A note has an entry here only when a
-   * valid `NN - Name.quiz.json` sits beside its Markdown. Read once per build.
+   * valid `QUIZZES/NN - Name.quiz.json` sits beside its Markdown. Read once per build.
    */
   quizzes: Map<string, Quiz>;
 }
@@ -264,7 +264,7 @@ async function buildSite(): Promise<LoadedSite> {
     entries.push(content);
     byRoute.set(note.route, { kind: 'note', route: note.route, entry, content });
 
-    // Pair the note with its sibling quiz (NN - Name.quiz.json), when present.
+    // Pair the note with its quiz (QUIZZES/NN - Name.quiz.json), when present.
     if (entry.filePath) {
       const quiz = readQuizForNote(entry.filePath);
       if (quiz) quizzes.set(note.route, quiz);

@@ -36,8 +36,8 @@
  * exploit across a whole quiz.
  */
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { basename, dirname, join, relative } from 'node:path';
 
 /** Where the authored banks live. */
 const CONTENT_ROOT = 'content';
@@ -99,6 +99,20 @@ function checkFile(path: string): Problem[] {
   const problems: Problem[] = [];
   const add = (detail: string): void => problems.push({ file: rel, detail });
 
+  // Layout: a bank lives in `<category>/QUIZZES/` (like ASSETS) and is named
+  // after its note. There is no fallback to the old sibling location.
+  const quizDir = dirname(path);
+  if (basename(quizDir).toUpperCase() !== 'QUIZZES') {
+    add(
+      'quiz bank is outside a QUIZZES folder: move it to ' +
+        `"${join(quizDir, 'QUIZZES', basename(path))}" (banks no longer sit beside their note)`,
+    );
+  } else {
+    const noteName = basename(path).replace(/\.quiz\.json$/i, '.md');
+    if (!existsSync(join(dirname(quizDir), noteName))) {
+      add(`no matching note "${noteName}" beside the QUIZZES folder: a bank's name must match its note`);
+    }
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(path, 'utf8'));
