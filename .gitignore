@@ -53,3 +53,5 @@ scripts/watch-content.ts
 scripts/new-note.ts
 /docs
 /presentation
+# Ebb: the standalone forecasting project (its own git repo, not part of this site)
+/ebb
