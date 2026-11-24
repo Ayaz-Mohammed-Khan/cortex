@@ -122,14 +122,15 @@ automatically, so a bad link or malformed quiz bank fails the build early.
 ## Writing notes
 
 Notes live in `content/`, one folder per roadmap track, numbered for order. Each
-note can carry a sibling `*.quiz.json` bank:
+note can carry a quiz bank, kept in the category's `QUIZZES/` folder (like
+`ASSETS/` for images) under the note's own name:
 
 ```
 content/
 ├─ 01 - Python Foundations/
 │  ├─ 01 - Python Fundamentals.md
-│  ├─ 01 - Python Fundamentals.quiz.json   # the note's question bank
-│  └─ ASSETS/…                             # images, referenced relatively
+│  ├─ ASSETS/…                             # images, referenced relatively
+│  └─ QUIZZES/01 - Python Fundamentals.quiz.json   # the note's question bank
 ├─ 02 - OOP & Advanced Python/
 ├─ 06 - Descriptive Statistics/
 ├─ 07 - Probability Distributions/
