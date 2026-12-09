@@ -15,7 +15,7 @@
  * and its lessons. Filters hide planned topics or dim everything not due.
  */
 import { loadSite } from '@/lib/content';
-import { buildRoadmapModel, type MapItem } from '@/lib/roadmap-model';
+import { buildRoadmapModel, PILL_LEVEL_W, PILL_TAG_W, type MapItem } from '@/lib/roadmap-model';
 import { ROADMAP_SUBJECTS, type Subject } from '@/data/subjects';
 import { SUGGEST_TOPIC_URL } from '@/lib/links';
 import Layout from '@/components/Layout.astro';
@@ -41,6 +41,19 @@ const lessons = model.tracks.flatMap((t) => t.lessons);
 const questions = lessons.reduce((s, l) => s + (site.quizzes.get(l.route)?.questions.length ?? 0), 0);
 const pad = (n: number) => String(n).padStart(2, '0');
 const C = 2 * Math.PI * 10;
+const LV_N = { beginner: 1, intermediate: 2, advanced: 3 } as const;
+// A pill's right end, inside out: 12 units of padding, the level bars (three
+// 3-unit bars, 2 apart), then the dashed OPTIONAL tag. The widths match the
+// room the model's layout added to the pill (PILL_LEVEL_W, PILL_TAG_W).
+const TAG_W = PILL_TAG_W - 8;
+const pillParts = (p: { item: MapItem; x: number; w: number }) => {
+  const lv = p.item.difficulty ? LV_N[p.item.difficulty] : 0;
+  const right = p.x + p.w - 12;
+  const barsX = right - 13;
+  const tagX = (lv ? right - PILL_LEVEL_W : right) - TAG_W;
+  return { lv, opt: p.item.tier === 'advanced', barsX, tagX };
+};
+const hasOptional = Object.values(model.items).some((it) => it.tier === 'advanced');
 const firstY = m.rows[0]?.cy ?? 0;
 const endY = m.rows[m.rows.length - 1]?.cy ?? 0;
 
@@ -75,16 +88,25 @@ const payload = {
   <SubjectHeader subject={subject} view="map" lessons={lessons.length} tracksTotal={model.tracks.length} questions={questions} />
 
   <div class="map-top" data-pagefind-ignore>
-    <ul class="map-legend" aria-label="Legend">
-      <li><i class="lg-path"></i>Your path so far</li>
-      <li><i class="lg-sq on"></i>Completed</li>
-      <li><i class="lg-sq due"></i>Due for review</li>
-      <li><i class="lg-sq"></i>Not started</li>
-      <li><i class="lg-sq pl"></i>Planned</li>
-      <li><i class="lg-ring"></i>Track progress</li>
-    </ul>
+    <div class="map-legends">
+      <ul class="map-legend" aria-label="Legend">
+        <li><i class="lg-path"></i>Your path so far</li>
+        <li><i class="lg-sq on"></i>Completed</li>
+        <li><i class="lg-sq due"></i>Due for review</li>
+        <li><i class="lg-sq"></i>Not started</li>
+        <li><i class="lg-sq pl"></i>Planned</li>
+        <li><i class="lg-ring"></i>Track progress</li>
+      </ul>
+      <ul class="map-legend" aria-label="Levels">
+        <li><span class="diff" data-l="1"><i aria-hidden="true"><b></b><b></b><b></b></i>Beginner</span></li>
+        <li><span class="diff" data-l="2"><i aria-hidden="true"><b></b><b></b><b></b></i>Intermediate</span></li>
+        <li><span class="diff" data-l="3"><i aria-hidden="true"><b></b><b></b><b></b></i>Advanced</span></li>
+        {hasOptional && <li><span class="opt-tag">Optional</span>Safe to skip on a first pass</li>}
+      </ul>
+    </div>
     <div class="map-ctl">
       <label><input type="checkbox" data-map-planned checked /> Planned topics</label>
+      {hasOptional && <label><input type="checkbox" data-map-optional checked /> Optional topics</label>}
       <label><input type="checkbox" data-map-due /> Only what is due</label>
     </div>
   </div>
@@ -123,31 +145,49 @@ const payload = {
                       <path class:list={['mp-ln', b.on && 'on']} d={`M${b.edge} ${r.cy} H${b.bus} M${b.bus} ${b.min} V${b.max}`} />
                       {b.ps.map((p) => {
                         const pe = b.side < 0 ? p.x + p.w : p.x;
+                        // The stub and dot hide with their pill under the filters.
+                        const own = [!p.item.href && 'pl', p.item.tier === 'advanced' && 'opt'];
                         return (
                           <>
-                            <path class:list={['mp-ln', p.item.href && 'on', !p.item.href && 'pl-ln']} d={`M${b.bus} ${p.y} H${pe}`} />
-                            <circle class:list={['mp-dot', p.item.href && 'on']} cx={pe} cy={p.y} r="2.6" />
+                            <path class:list={['mp-ln', p.item.href && 'on', !p.item.href && 'pl-ln', ...own]} d={`M${b.bus} ${p.y} H${pe}`} />
+                            <circle class:list={['mp-dot', p.item.href && 'on', ...own]} cx={pe} cy={p.y} r="2.6" />
                           </>
                         );
                       })}
                     </g>
                   ),
               )}
-              {r.pills.map((p) => (
-                <g
-                  class:list={['mp-pill', !p.item.href && 'pl']}
-                  data-mp={p.item.id}
-                  data-mp-route={p.item.linkKind === 'note' ? p.item.href : undefined}
-                  tabindex="0"
-                  role="button"
-                  aria-label={`${p.item.label}${p.item.href ? '' : ', planned'}`}
-                >
-                  <rect x={p.x} y={p.y - m.pillH / 2} width={p.w} height={m.pillH} rx="8" />
-                  <rect class="mp-sq" x={p.x + 11} y={p.y - 5} width="10" height="10" rx="2" />
-                  <path class="mp-tick" d={`M${p.x + 13.2} ${p.y} l2 2 l3.6 -4`} />
-                  <text x={p.x + 30} y={p.y + 4.5}>{p.item.label}</text>
-                </g>
-              ))}
+              {r.pills.map((p) => {
+                const { lv, opt, barsX, tagX } = pillParts(p);
+                return (
+                  <g
+                    class:list={['mp-pill', !p.item.href && 'pl', opt && 'opt']}
+                    data-mp={p.item.id}
+                    data-mp-route={p.item.linkKind === 'note' ? p.item.href : undefined}
+                    tabindex="0"
+                    role="button"
+                    aria-label={`${p.item.label}${p.item.href ? '' : ', planned'}${opt ? ', optional' : ''}${p.item.difficulty ? `, ${p.item.difficulty}` : ''}`}
+                  >
+                    <rect x={p.x} y={p.y - m.pillH / 2} width={p.w} height={m.pillH} rx="8" />
+                    <rect class="mp-sq" x={p.x + 11} y={p.y - 5} width="10" height="10" rx="2" />
+                    <path class="mp-tick" d={`M${p.x + 13.2} ${p.y} l2 2 l3.6 -4`} />
+                    <text x={p.x + 30} y={p.y + 4.5}>{p.item.label}</text>
+                    {opt && (
+                      <g class="mp-opt">
+                        <rect x={tagX} y={p.y - 8} width={TAG_W} height="16" rx="8" />
+                        <text x={tagX + TAG_W / 2} y={p.y + 3} text-anchor="middle">OPTIONAL</text>
+                      </g>
+                    )}
+                    {lv > 0 && (
+                      <g class={`mp-lvb lv-${lv}`}>
+                        <rect x={barsX} y={p.y + 1} width="3" height="4" rx="1" />
+                        <rect x={barsX + 5} y={p.y - 2} width="3" height="7" rx="1" />
+                        <rect x={barsX + 10} y={p.y - 5} width="3" height="10" rx="1" />
+                      </g>
+                    )}
+                  </g>
+                );
+              })}
               <g
                 class:list={['mp-node', live ? 'live' : 'planned']}
                 data-mp={r.track.id}
@@ -163,9 +203,10 @@ const payload = {
                   {live ? `${r.track.lessons.length} LESSONS` : 'PLANNED'}
                   <tspan data-mp-due></tspan>
                   {' · '}
-                  <tspan class={r.track.difficulty ? `mp-lv lv-${{ beginner: 1, intermediate: 2, advanced: 3 }[r.track.difficulty]}` : undefined}>
+                  <tspan class={r.track.difficulty ? `mp-lv lv-${LV_N[r.track.difficulty]}` : undefined}>
                     {(r.track.difficulty ?? 'core').toUpperCase()}
                   </tspan>
+                  {r.track.optional > 0 && <tspan data-mp-opt>{` · ${r.track.optional} OPTIONAL`}</tspan>}
                 </text>
                 {live && (
                   <>

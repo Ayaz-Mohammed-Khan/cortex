@@ -22,6 +22,9 @@
 .cx .kick {
   margin: 0;
 }
+.kick .opt-tag {
+  margin-left: 10px;
+}
 .cx .lesson-title {
   margin: 14px 0 18px;
   font: 500 clamp(34px, 4.6vw, 52px) / 1.04 var(--f-display);
@@ -96,6 +99,10 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 22px 0;
   border-block: 1px solid var(--c-line);
+}
+/* An optional lesson has a fifth fact, its tier. */
+.factrow.has-tier {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 .factrow > div {
   min-width: 0;
@@ -187,7 +194,8 @@
   background: var(--c-accent);
 }
 @media (max-width: 640px) {
-  .factrow {
+  .factrow,
+  .factrow.has-tier {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .factrow > div:nth-child(odd) {

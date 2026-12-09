@@ -8,20 +8,27 @@
  * (its degree in the graph of ideas), and the reader's status, which the
  * `./progress-marks` island fills from the local store.
  *
- * The `./catalog` island adds filtering by text, level, and status. Without
- * JavaScript the full table still renders and every lesson stays one link
- * away, so the filters are an enhancement only.
+ * An optional lesson (its roadmap topic is `tier: 'advanced'`, safe to skip
+ * on a first pass) carries the dashed OPTIONAL tag beside its title.
+ *
+ * The `./catalog` island adds filtering by text, level, tier ("Core only",
+ * shown when any lesson is optional), and status. Without JavaScript the
+ * full table still renders and every lesson stays one link away, so the
+ * filters are an enhancement only.
  */
 import type { LoadedSite } from '@/lib/content';
 import type { GraphData } from '@/lib/graph-data';
+import type { LessonMeta } from '@/lib/roadmap-model';
 import type { CategoryNode, NoteNode, TreeNode } from '@/lib/ingest/types';
 import { LIVE_SUBJECTS, phaseOfTrack, trackNumber } from '@/data/subjects';
 
 interface Props {
   site: LoadedSite;
   graph: GraphData;
+  /** Tier and level of each lesson on the roadmap, by route. */
+  lessonMeta?: Record<string, LessonMeta>;
 }
-const { site, graph } = Astro.props;
+const { site, graph, lessonMeta = {} } = Astro.props;
 
 const subject = LIVE_SUBJECTS[0];
 const byId = new Map(graph.nodes.map((n) => [n.id, n]));
@@ -51,15 +58,22 @@ const groups = site.tree.children
       cat,
       no,
       part: ph ? `Part ${ph.index + 1} · ${ph.phase.name}` : '',
-      rows: notesOf(cat).map((n, i) => ({
-        note: n,
-        code: no ? `${pad(no)}.${pad(i + 1)}` : pad(i + 1),
-        g: byId.get(n.route),
-      })),
+      rows: notesOf(cat).map((n, i) => {
+        const g = byId.get(n.route);
+        return {
+          note: n,
+          code: no ? `${pad(no)}.${pad(i + 1)}` : pad(i + 1),
+          g,
+          // The lesson's own level wins; the roadmap fills in when it is unset.
+          level: g?.difficulty ?? lessonMeta[n.route]?.difficulty,
+          optional: lessonMeta[n.route]?.tier === 'advanced',
+        };
+      }),
     };
   })
   .filter((g) => g.rows.length > 0);
 const total = groups.reduce((s, g) => s + g.rows.length, 0);
+const optionalTotal = groups.reduce((s, g) => s + g.rows.filter((r) => r.optional).length, 0);
 ---
 
 <header class="cat-h">
@@ -77,6 +91,12 @@ const total = groups.reduce((s, g) => s + g.rows.length, 0);
     <button type="button" data-cat-level="intermediate" aria-pressed="false">Intermediate</button>
     <button type="button" data-cat-level="advanced" aria-pressed="false">Advanced</button>
   </div>
+  {optionalTotal > 0 && (
+    <div class="seg" role="group" aria-label="Tier">
+      <button type="button" data-cat-tier="" aria-pressed="true">All lessons</button>
+      <button type="button" data-cat-tier="core" aria-pressed="false">Core only</button>
+    </div>
+  )}
   <div class="seg" role="group" aria-label="Status">
     <button type="button" data-cat-st="" aria-pressed="true">Any status</button>
     <button type="button" data-cat-st="todo" aria-pressed="false">Not started</button>
@@ -116,23 +136,25 @@ const total = groups.reduce((s, g) => s + g.rows.length, 0);
               data-cat-row
               data-cat-grp-of={grp.cat.route}
               data-route={r.note.route}
-              data-level={r.g?.difficulty ?? ''}
+              data-level={r.level ?? ''}
+              data-tier={r.optional ? 'optional' : 'core'}
               data-text={`${r.note.displayName} ${grp.cat.displayName}`.toLowerCase()}
             >
               <td class="no">{r.code}</td>
               <td class="tt">
                 <a href={r.note.route}>{r.note.displayName}</a>
+                {r.optional && <span class="opt-tag">Optional</span>}
               </td>
               <td class="opt-md">{grp.cat.displayName}</td>
               <td class="opt-sm">
-                {r.g?.difficulty ? (
-                  <span class="diff" data-l={LEVEL_N[r.g.difficulty]}>
+                {r.level ? (
+                  <span class="diff" data-l={LEVEL_N[r.level]}>
                     <i aria-hidden="true">
                       <b />
                       <b />
                       <b />
                     </i>
-                    {LEVEL[r.g.difficulty]}
+                    {LEVEL[r.level]}
                   </span>
                 ) : (
                   'Not set'

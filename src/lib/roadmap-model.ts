@@ -16,10 +16,17 @@
  *   - the map geometry: one row per track down a central spine, its topics
  *     as pills balanced left and right, part headings between phases.
  *
+ *   - each published lesson's tier and level (`lessonMeta`): optional when
+ *     every topic that opens it is `tier: 'advanced'`, and its level from
+ *     its own frontmatter `difficulty` when set, else from its topic. The
+ *     map, curriculum tiles, track page, lesson header, and catalog all read
+ *     this one map, so a lesson shows the same level and tier everywhere.
+ *
  * It replaces the computation that used to live in the old `/roadmap` page,
  * keeping its guarantees: a phase naming an unknown track, or a track in two
  * phases, fails the build; an explicit `match` or `at` override that matches
- * nothing is reported in the build log, as is the matcher's reach.
+ * nothing is reported in the build log, as is the matcher's reach, and so is
+ * a lesson whose frontmatter `difficulty` disagrees with its roadmap topic.
  *
  * The result is memoized per roadmap, so the subject and map pages share one
  * pass over the notes.
@@ -65,7 +72,16 @@ export interface MapTrack extends MapItem {
   part: number;
   /** The track's published lessons, in nav order. */
   lessons: { route: string; name: string }[];
+  /** How many of those lessons are optional (see `LessonMeta.tier`). */
+  optional: number;
   topics: MapItem[];
+}
+/** What the roadmap says about one published lesson. */
+export interface LessonMeta {
+  /** `'advanced'` is shown to readers as "Optional": safe to skip on a first pass. */
+  tier: Tier;
+  /** Its frontmatter `difficulty` when set (what the lesson page shows), else its topic's. */
+  difficulty?: Difficulty;
 }
 export interface MapPill {
   item: MapItem;
@@ -100,6 +116,8 @@ export interface RoadmapModel {
   layout: MapLayout;
   /** Distinct note routes the syllabus links to (the progress denominator). */
   lessonRoutes: string[];
+  /** Tier and level of every published lesson on the map, by route. */
+  lessonMeta: Record<string, LessonMeta>;
 }
 
 interface Roadmap {
@@ -307,12 +325,49 @@ async function build(site: LoadedSite, { spine, phases }: Roadmap): Promise<Road
       no: i + 1,
       part: partOf.get(step.label)!,
       lessons,
+      optional: 0,
       topics: [...declared, ...extra],
     };
     items[id] = track;
     for (const t of track.topics) items[t.id] = t;
     return track;
   });
+
+  // ---- Each published lesson's tier and level. A lesson is optional only
+  // when every item that opens it is optional (one core topic is enough to
+  // make it core). Its own frontmatter `difficulty` wins over the roadmap's,
+  // because the lesson page shows the frontmatter; the item then shows that
+  // level too, and any disagreement is named in the build log.
+  const lessonMeta: Record<string, LessonMeta> = {};
+  const levelMismatch: string[] = [];
+  const ownLevel = (route: string): Difficulty | undefined => {
+    const d = site.byRoute.get(route);
+    return d && d.kind === 'note' ? d.entry.data.difficulty : undefined;
+  };
+  for (const it of Object.values(items)) {
+    if (it.linkKind !== 'note' || !it.href) continue;
+    const own = ownLevel(it.href);
+    if (own && it.difficulty && own !== it.difficulty) {
+      levelMismatch.push(`${noteNameByRoute.get(it.href) ?? it.href}: roadmap ${it.difficulty}, frontmatter ${own}`);
+    }
+    const prev = lessonMeta[it.href];
+    lessonMeta[it.href] = {
+      tier: prev?.tier === 'core' ? 'core' : it.tier,
+      difficulty: own ?? prev?.difficulty ?? it.difficulty,
+    };
+  }
+  for (const t of tracks) {
+    for (const l of t.lessons) lessonMeta[l.route] ??= { tier: 'core', difficulty: ownLevel(l.route) };
+    t.optional = t.lessons.filter((l) => lessonMeta[l.route]!.tier === 'advanced').length;
+  }
+  for (const it of Object.values(items)) {
+    if (it.linkKind === 'note' && it.href) it.difficulty = lessonMeta[it.href]!.difficulty;
+  }
+  if (levelMismatch.length > 0) {
+    console.warn(
+      `[roadmap] ${levelMismatch.length} lesson(s) set a different difficulty in frontmatter than their roadmap topic (the lesson's own value is shown):\n  ${[...new Set(levelMismatch)].join('\n  ')}`,
+    );
+  }
 
   if (unresolved.length > 0) {
     console.warn(`[roadmap] ${unresolved.length} topic(s) have a "match" that resolves to no note or category:\n  ${[...new Set(unresolved)].join('\n  ')}`);
@@ -338,19 +393,25 @@ async function build(site: LoadedSite, { spine, phases }: Roadmap): Promise<Road
     items,
     layout: layoutFor(phases, tracks),
     lessonRoutes,
+    lessonMeta,
   };
 }
 
 // ---- Map geometry (SVG user units; the viewBox scales it) -----------------
 const W = 1180;
 const SX = W / 2;
-const NODE_W = 340;
+/** Wide enough for the longest meta line, "10 LESSONS · INTERMEDIATE · 2 OPTIONAL", before the ring. */
+const NODE_W = 372;
 const NODE_H = 66;
 const PILL_H = 30;
 const PITCH = 38;
 const BUS_OFF = 202;
 const PILL_GAP = 232;
-const PILL_MAX = 252;
+/** Widest pill: the label, the dashed OPTIONAL tag, and the level bars; ends 28 units inside the map. */
+const PILL_MAX = 330;
+/** Room the level bars take at a pill's right end, and the OPTIONAL tag before them. */
+export const PILL_LEVEL_W = 22;
+export const PILL_TAG_W = 66;
 /** Average advance of the UI face at 12.5px / 500 and 15px / 600, generous so text never overruns. */
 const PILL_CHAR = 7.1;
 const TITLE_CHAR = 8.3;
@@ -371,7 +432,8 @@ function layoutFor(phases: Phase[], tracks: MapTrack[]): MapLayout {
       const cy = y + span / 2;
       const place = (arr: MapItem[], side: -1 | 1): MapPill[] =>
         arr.map((item, i) => {
-          const w = Math.min(PILL_MAX, Math.ceil(item.label.length * PILL_CHAR) + 46);
+          const extra = (item.difficulty ? PILL_LEVEL_W : 0) + (item.tier === 'advanced' ? PILL_TAG_W : 0);
+          const w = Math.min(PILL_MAX, Math.ceil(item.label.length * PILL_CHAR) + 46 + extra);
           const py = cy - ((arr.length - 1) * PITCH) / 2 + i * PITCH;
           const x = side < 0 ? SX - PILL_GAP - w : SX + PILL_GAP;
           return { item, x, y: py, w, side };

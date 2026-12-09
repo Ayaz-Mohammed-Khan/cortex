@@ -20,6 +20,7 @@
 import { getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import { loadSite, renderNote } from '@/lib/content';
+import { buildRoadmapModel, type LessonMeta } from '@/lib/roadmap-model';
 import { prerequisitesFor } from '@/data/prerequisites';
 import { buildToc, type TocEntry } from '@/lib/toc';
 import { buildGraph, neighbourhood } from '@/lib/graph-data';
@@ -33,7 +34,7 @@ import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import NoteContent from '@/components/NoteContent.astro';
 import PrevNext from '@/components/PrevNext.astro';
 import Backlinks from '@/components/Backlinks.astro';
-import CategoryListing, { type CardMeta } from '@/components/CategoryListing.astro';
+import CategoryListing, { type CardMeta, type PlannedTopic } from '@/components/CategoryListing.astro';
 import Catalog from '@/components/Catalog.astro';
 import TableOfContents from '@/components/TableOfContents.astro';
 import LocalGraph from '@/components/LocalGraph.astro';
@@ -59,6 +60,11 @@ if (!data) {
 const siteBase = Astro.site?.href;
 const subject = LIVE_SUBJECTS[0];
 const graph = buildGraph(site);
+// Each lesson's tier and level as the roadmap sees them (memoized: the
+// subject pages build the same model).
+const lessonMeta: Record<string, LessonMeta> = subject?.roadmap
+  ? (await buildRoadmapModel(site, subject.roadmap)).lessonMeta
+  : {};
 
 // ---- Shared helpers ------------------------------------------------------
 const WPM = 230;
@@ -118,6 +124,7 @@ let breadcrumbs: CategoryRef[] = [];
 let body: string | null = null;
 let description: string | null = null;
 let difficulty: 'beginner' | 'intermediate' | 'advanced' | undefined;
+let optional = false;
 let runnable: boolean | undefined;
 let prerequisites: { label: string; href: string | null }[] = [];
 let kicker = '';
@@ -142,7 +149,9 @@ if (data.kind === 'note') {
     .join(' / ');
   body = data.content.body;
   description = data.content.description ?? null;
-  difficulty = data.entry.data.difficulty;
+  // The lesson's own frontmatter wins; the roadmap fills in when it is unset.
+  difficulty = data.entry.data.difficulty ?? lessonMeta[route]?.difficulty;
+  optional = lessonMeta[route]?.tier === 'advanced';
   runnable = data.entry.data.runnable;
   summary = data.entry.data.summary;
   objectives = data.entry.data.objectives ?? [];
@@ -188,7 +197,8 @@ if (data.kind === 'note') {
 const isRoot = data.kind === 'category' && data.node.route === `/${site.tree.slug}`;
 const cardMeta: Record<string, CardMeta> = {};
 let trackHead: { no: number; part: string } | null = null;
-let plannedTopics: string[] = [];
+let trackLevel: 'beginner' | 'intermediate' | 'advanced' | undefined;
+let plannedTopics: PlannedTopic[] = [];
 let nextTrack: { name: string; href: string; no: number } | null = null;
 if (data.kind === 'category' && !isRoot) {
   for (const l of lessonsOf(data.node)) {
@@ -197,7 +207,8 @@ if (data.kind === 'category' && !isRoot) {
     cardMeta[l.route] = {
       minutes: minutesOf(wordsOf(src)),
       questions: site.quizzes.get(l.route)?.questions.length ?? 0,
-      difficulty: entry && entry.kind === 'note' ? entry.entry.data.difficulty : undefined,
+      difficulty: (entry && entry.kind === 'note' ? entry.entry.data.difficulty : undefined) ?? lessonMeta[l.route]?.difficulty,
+      optional: lessonMeta[l.route]?.tier === 'advanced',
       thumb: await thumbFor(l.sourcePath, src),
     };
   }
@@ -215,9 +226,10 @@ if (data.kind === 'category' && !isRoot) {
   const at = spineList.findIndex((s) => (s.match ?? s.label).trim().toLowerCase() === key);
   const step = at >= 0 ? spineList[at] : undefined;
   if (step) {
+    trackLevel = step.difficulty;
     plannedTopics = [...(step.left ?? []), ...(step.right ?? [])]
       .filter((t) => !noteNames.has((t.match ?? t.label).trim().toLowerCase()))
-      .map((t) => t.label);
+      .map((t) => ({ label: t.label, optional: t.tier === 'advanced' }));
     const categoryByName = new Map(
       site.tree.children.filter((c) => c.kind === 'category').map((c) => [c.displayName.trim().toLowerCase(), c]),
     );
@@ -262,6 +274,7 @@ const local = data.kind === 'note' ? neighbourhood(graph, route, 7) : null;
         Content={Content}
         route={route}
         difficulty={difficulty}
+        optional={optional}
         runnable={runnable}
         prerequisites={prerequisites}
         quiz={site.quizzes.get(route) ?? null}
@@ -277,7 +290,7 @@ const local = data.kind === 'note' ? neighbourhood(graph, route, 7) : null;
       {(prev || next) && <PrevNext prev={prev} next={next} />}
     </>
   ) : isRoot ? (
-    <Catalog site={site} graph={graph} />
+    <Catalog site={site} graph={graph} lessonMeta={lessonMeta} />
   ) : (
     data.kind === 'category' && (
       <>
@@ -289,6 +302,7 @@ const local = data.kind === 'note' ? neighbourhood(graph, route, 7) : null;
           part={trackHead?.part}
           planned={plannedTopics}
           nextTrack={nextTrack}
+          level={trackLevel}
         />
       </>
     )

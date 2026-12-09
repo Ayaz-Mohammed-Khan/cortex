@@ -11,21 +11,34 @@
  * `./progress-marks` island fills from the local store. A child Category
  * (a section inside the track) gets a smaller card with its lesson count.
  *
+ * The rail above the cards reads "Track 03 · 11 lessons · beginner · 4
+ * optional" (the track's level and how many lessons are optional come from
+ * the roadmap model), and an optional lesson's card carries the dashed
+ * OPTIONAL tag beside its code.
+ *
  * Below the cards: the syllabus topics of this track that have no lesson yet
- * ("planned"), and a link on to the next track. When the Category has no
- * children the "no content" message is shown and nothing else, so an empty
- * track renders no list and no links (Req 5.7).
+ * ("planned", optional ones tagged), and a link on to the next track. When
+ * the Category has no children the "no content" message is shown and
+ * nothing else, so an empty track renders no list and no links (Req 5.7).
  */
 import type { CategoryNode, TreeNode } from '@/lib/ingest/types';
 import { cardPattern } from '@/lib/covers';
 
+type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 /** Per-lesson card data computed by the route (all optional for tests). */
 export interface CardMeta {
   minutes: number;
   questions: number;
-  difficulty?: 'beginner' | 'intermediate' | 'advanced';
+  difficulty?: Difficulty;
+  /** Safe to skip on a first pass (roadmap `tier: 'advanced'`). */
+  optional?: boolean;
   /** Optimized first-figure URL, when the lesson has a figure. */
   thumb?: string;
+}
+/** A syllabus topic of this track with no lesson yet. */
+export interface PlannedTopic {
+  label: string;
+  optional?: boolean;
 }
 
 interface Props {
@@ -37,12 +50,14 @@ interface Props {
   /** "Part 4 · Core machine learning". */
   part?: string;
   /** Syllabus topics of this track that have no lesson yet. */
-  planned?: string[];
+  planned?: PlannedTopic[];
   /** The next track in study order. */
   nextTrack?: { name: string; href: string; no: number } | null;
+  /** The track's level on the roadmap. */
+  level?: Difficulty;
 }
 
-const { node, meta = {}, trackNo = 0, part, planned = [], nextTrack = null } = Astro.props;
+const { node, meta = {}, trackNo = 0, part, planned = [], nextTrack = null, level } = Astro.props;
 const children = node.children;
 const pad = (n: number) => String(n).padStart(2, '0');
 const codeFor = (i: number) => (trackNo ? `${pad(trackNo)}.${pad(i + 1)}` : pad(i + 1));
@@ -55,6 +70,7 @@ const LEVEL = {
   intermediate: { label: 'Intermediate', l: 2 },
   advanced: { label: 'Advanced', l: 3 },
 } as const;
+const optionalCount = lessonRoutes.filter((r) => meta[r]?.optional).length;
 ---
 
 <div class="trk min-w-0">
@@ -71,7 +87,16 @@ const LEVEL = {
         <div class="mod-rail">
           <span class="label">Track</span>
           {trackNo > 0 && <span class="num">{pad(trackNo)}</span>}
-          <span class="label">{lessonCount} {lessonCount === 1 ? 'lesson' : 'lessons'}</span>
+          <span class="label">
+            {lessonCount} {lessonCount === 1 ? 'lesson' : 'lessons'}
+            {level && (
+              <>
+                {' · '}
+                <span class={`lv-${LEVEL[level].l}`}>{level}</span>
+              </>
+            )}
+            {optionalCount > 0 && ` · ${optionalCount} optional`}
+          </span>
           <span class="ln" aria-hidden="true"></span>
           {lessonRoutes.length > 0 && (
             <span class="label" data-routes-progress={lessonRoutes.join('|')} hidden>
@@ -106,7 +131,10 @@ const LEVEL = {
               <li>
                 <a class="lc" href={child.route}>
                   <div class="lc-top">
-                    <span class="label">{codeFor(i)}</span>
+                    <span class="lc-code">
+                      <span class="label">{codeFor(i)}</span>
+                      {m?.optional && <span class="opt-tag">Optional</span>}
+                    </span>
                     <span class="status" data-route-status={child.route} hidden></span>
                   </div>
                   <span class="lc-ti">{child.displayName}</span>
@@ -138,7 +166,20 @@ const LEVEL = {
         {planned.length > 0 && (
           <p class="trk-next">
             <span>
-              <b>Planned in this track:</b> {planned.join(', ')}. They appear here once written.
+              <b>Planned in this track:</b>{' '}
+              {planned.map((t, k) => (
+                <>
+                  {t.label}
+                  {t.optional && (
+                    <>
+                      {' '}
+                      <span class="opt-tag">Optional</span>
+                    </>
+                  )}
+                  {k < planned.length - 1 ? ', ' : ''}
+                </>
+              ))}
+              . They appear here once written.
             </span>
           </p>
         )}

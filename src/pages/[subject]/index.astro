@@ -10,6 +10,10 @@
  * links to its track page and shows the reader's progress through it; a
  * planned track is shown dashed with no link, so nothing pretends to exist.
  *
+ * A live tile's meta line reads "11 lessons · beginner · 4 optional": the
+ * track's level and how many of its lessons are optional (safe to skip on a
+ * first pass), both from the model.
+ *
  * The syllabus is resolved once by `@/lib/roadmap-model` (shared with the
  * Map view). `prerender = true`.
  */
@@ -97,6 +101,7 @@ const arrow = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5
                       <span class={`lv-${{ beginner: 1, intermediate: 2, advanced: 3 }[t.difficulty]}`}>{t.difficulty}</span>
                     </>
                   )}
+                  {t.optional > 0 && ` · ${t.optional} optional`}
                 </span>
                 <span class="tile-p" data-routes-progress={t.lessons.map((l) => l.route).join('|')} hidden>
                   <span class="meter" aria-hidden="true"><i></i></span>

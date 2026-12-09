@@ -2,7 +2,8 @@
  * Catalog filter island (`/notes`).
  *
  * Filters the catalog table rendered by `Catalog.astro` by free text (lesson
- * and track names), level, and the reader's status (from `./progress-marks`'
+ * and track names), level, tier ("Core only" hides optional lessons), and
+ * the reader's status (from `./progress-marks`'
  * `routeState`, so "Completed" and "Due" match what the status chips show).
  * Group rows (one per track) hide when none of their lessons match, the
  * count label is announced politely, and an empty-state line appears when
@@ -15,7 +16,7 @@ import { routeState } from './progress-marks';
 import { onChange } from '@/lib/progress';
 import { onReviewChange } from '@/lib/review';
 
-const state = { q: '', level: '', st: '' };
+const state = { q: '', level: '', tier: '', st: '' };
 
 function apply(): void {
   const controls = document.querySelector('[data-catalog-controls]');
@@ -27,8 +28,9 @@ function apply(): void {
   rows.forEach((row) => {
     const okText = !state.q || (row.dataset.text ?? '').includes(state.q);
     const okLevel = !state.level || row.dataset.level === state.level;
+    const okTier = !state.tier || row.dataset.tier === state.tier;
     const okState = !state.st || routeState(row.dataset.route ?? '', now) === state.st;
-    const visible = okText && okLevel && okState;
+    const visible = okText && okLevel && okTier && okState;
     row.hidden = !visible;
     if (visible) {
       shown++;
@@ -65,6 +67,13 @@ function onClick(e: MouseEvent): void {
     apply();
     return;
   }
+  const tier = t?.closest<HTMLElement>('[data-cat-tier]');
+  if (tier) {
+    state.tier = tier.dataset.catTier ?? '';
+    press('data-cat-tier', tier);
+    apply();
+    return;
+  }
   const st = t?.closest<HTMLElement>('[data-cat-st]');
   if (st) {
     state.st = st.dataset.catSt ?? '';
@@ -78,6 +87,7 @@ function init(): void {
   // A fresh page starts unfiltered; keep the input and buttons in step.
   state.q = '';
   state.level = '';
+  state.tier = '';
   state.st = '';
   if (!bound) {
     bound = true;

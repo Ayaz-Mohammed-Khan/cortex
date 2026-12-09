@@ -11,11 +11,13 @@
  *     last track with a completed lesson, with a slow pulse travelling it
  *     (omitted when the reader prefers reduced motion);
  *   - selecting a node or pill (click, Enter, Space) opens the side panel:
- *     what it covers (concepts deep-linked to their headings), what to know
- *     first, its lessons with status, and the next action (a lesson topic
- *     also offers "I know this", from `./lesson-actions`). Escape or the
- *     close button dismisses it and returns focus to the map item;
- *   - "Planned topics" hides planned pills; "Only what is due" dims the rest.
+ *     its level and whether it is optional (chips), what it covers (concepts
+ *     deep-linked to their headings), what to know first, its lessons with
+ *     status, and the next action (a lesson topic also offers "I know this",
+ *     from `./lesson-actions`). Escape or the close button dismisses it and
+ *     returns focus to the map item;
+ *   - "Planned topics" and "Optional topics" hide those pills (with their
+ *     connector stubs); "Only what is due" dims the rest.
  *
  * Bound once on `document`; re-initialised on `astro:page-load`.
  */
@@ -43,6 +45,8 @@ interface Item {
   trackLabel?: string;
   topics?: string[];
   lessons?: { route: string; name: string }[];
+  /** Tracks: how many of its lessons are optional. */
+  optional?: number;
   no?: number;
   part?: number;
 }
@@ -81,6 +85,24 @@ function rowCentre(node: SVGGElement): number {
   return r ? r.y.baseVal.value + r.height.baseVal.value / 2 : 0;
 }
 
+/**
+ * A track node's meta line must end before its progress ring. The reader's
+ * " · N DUE" can make it too long; then the " · N OPTIONAL" part goes (the
+ * pills beside the node still carry their OPTIONAL tags).
+ */
+function fitMeta(g: SVGGElement): void {
+  const me = g.querySelector<SVGTextElement>('.mp-me');
+  const opt = g.querySelector<SVGTSpanElement>('[data-mp-opt]');
+  if (!me || !opt) return;
+  opt.style.display = '';
+  const ring = g.querySelector<SVGCircleElement>('.mp-ring-bg');
+  const box = g.querySelector('rect');
+  if (!box) return;
+  const end = ring ? ring.cx.baseVal.value - 14 : box.x.baseVal.value + box.width.baseVal.value - 12;
+  const start = me.x.baseVal.getItem(0).value;
+  if (start + me.getComputedTextLength() > end) opt.style.display = 'none';
+}
+
 function paint(): void {
   const map = svg();
   if (!map) return;
@@ -109,6 +131,7 @@ function paint(): void {
     }
     const dueEl = g.querySelector('[data-mp-due]');
     if (dueEl) dueEl.textContent = due ? ` · ${due} DUE` : '';
+    fitMeta(g);
     if (done > 0) lastStarted = g;
   }
   // Your path so far, from the first track to the last one with progress.
@@ -150,6 +173,31 @@ function conceptList(items: Concept[]): string {
     .join('');
 }
 
+const LEVELS: Record<string, [number, string]> = {
+  beginner: [1, 'Beginner'],
+  intermediate: [2, 'Intermediate'],
+  advanced: [3, 'Advanced'],
+};
+
+/** The item's level, and whether it (or how much of a track) is optional. */
+function chips(it: Item): string {
+  const out: string[] = [];
+  const lv = it.difficulty ? LEVELS[it.difficulty] : undefined;
+  if (lv) {
+    out.push(`<span class="map-chip"><span class="diff" data-l="${lv[0]}"><i aria-hidden="true"><b></b><b></b><b></b></i>${lv[1]}</span></span>`);
+  }
+  if (it.tier === 'advanced') out.push('<span class="map-chip opt">Optional · safe to skip</span>');
+  else if (it.kind === 'track' && it.optional) {
+    out.push(`<span class="map-chip opt">${it.optional} optional ${it.optional === 1 ? 'lesson' : 'lessons'}</span>`);
+  }
+  if (!out.length) return '';
+  const why =
+    it.tier === 'advanced'
+      ? `<p class="map-why">Skip it on a first pass if you are short on time: nothing core later in the ${it.kind === 'track' ? 'subject' : 'track'} depends on it.</p>`
+      : '';
+  return `<p class="map-chips">${out.join('')}</p>${why}`;
+}
+
 function prereqList(it: Item): string {
   if (!it.prerequisites.length) return '';
   const lis = it.prerequisites
@@ -179,14 +227,14 @@ function renderPanel(id: string): void {
     const actions = lessons.length
       ? `<div class="map-acts">${nextHref ? `<a class="btn pri" href="${esc(nextHref)}">${done ? 'Continue' : 'Start the track'}</a>` : ''}${it.href ? `<a class="btn" href="${esc(it.href)}">Track page</a>` : ''}</div>`
       : `<p class="map-hint">Planned. Its lessons appear here once they are written.</p><div class="map-acts"><a class="btn" href="${esc(data.suggest)}" target="_blank" rel="noopener noreferrer">Suggest what it should cover</a></div>`;
-    html = `${close}<p class="label">Track ${pad(it.no ?? 0)} · ${esc(part)}</p><h2>${esc(it.label)}</h2>
+    html = `${close}<p class="label">Track ${pad(it.no ?? 0)} · ${esc(part)}</p><h2>${esc(it.label)}</h2>${chips(it)}
       ${lessons.length ? `<div class="map-prog"><span class="meter" aria-hidden="true"><i style="--p:${Math.round((done / lessons.length) * 100)}%"></i></span><span class="label">${done} of ${lessons.length} done</span></div>` : ''}
       ${concepts}${prereqList(it)}${list}${actions}`;
   } else {
     const live = it.linkKind === 'note' && it.href;
     const st = live ? routeState(it.href!) : null;
     const go = live ? (st === 'due' ? reviewUrl(it.href!) : it.href!) : null;
-    html = `${close}<p class="label">${esc(it.trackLabel ?? '')} · ${live ? 'lesson' : it.href ? 'track' : 'planned topic'}</p><h2>${esc(it.label)}</h2>
+    html = `${close}<p class="label">${esc(it.trackLabel ?? '')} · ${live ? 'lesson' : it.href ? 'track' : 'planned topic'}</p><h2>${esc(it.label)}</h2>${chips(it)}
       ${live ? `<p class="map-prog">${statusChip(it.href!)}</p>` : ''}
       ${concepts}${prereqList(it)}
       <div class="map-acts">${
@@ -255,6 +303,7 @@ function onChangeInput(e: Event): void {
   const map = svg();
   if (!t || !map) return;
   if (t.matches('[data-map-planned]')) map.toggleAttribute('data-hide-planned', !t.checked);
+  if (t.matches('[data-map-optional]')) map.toggleAttribute('data-hide-optional', !t.checked);
   if (t.matches('[data-map-due]')) map.toggleAttribute('data-due-only', t.checked);
 }
 

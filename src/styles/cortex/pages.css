@@ -712,6 +712,10 @@ a.tile:hover .ar {
   gap: 12px 20px;
   margin: 18px 0 14px;
 }
+.map-legends {
+  display: grid;
+  gap: 8px;
+}
 .map-legend {
   display: flex;
   flex-wrap: wrap;
@@ -959,8 +963,35 @@ a.tile:hover .ar {
 .mp-pill.done .mp-tick {
   display: inline;
 }
-.map[data-hide-planned] .mp-pill.pl {
+.map[data-hide-planned] .mp-pill.pl,
+.map[data-hide-planned] .mp-ln.pl,
+.map[data-hide-planned] .mp-dot.pl,
+.map[data-hide-optional] .mp-pill.opt,
+.map[data-hide-optional] .mp-ln.opt,
+.map[data-hide-optional] .mp-dot.opt {
   display: none;
+}
+/* Optional topics: a firmer outline, and a dashed tag before the level bars. */
+.mp-pill.opt > rect:first-child {
+  stroke: color-mix(in srgb, var(--c-fg-3) 55%, transparent);
+}
+.mp-opt rect {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c-fg-3) 70%, transparent);
+  stroke-dasharray: 2.5 2;
+}
+.mp-pill .mp-opt text {
+  font: 400 8.5px var(--f-label);
+  letter-spacing: 0.08em;
+  fill: var(--c-fg-3);
+}
+.mp-lvb rect {
+  fill: var(--c-line-2);
+}
+.mp-lvb.lv-1 rect:nth-child(1),
+.mp-lvb.lv-2 rect:nth-child(-n + 2),
+.mp-lvb.lv-3 rect {
+  fill: var(--lv);
 }
 .map[data-due-only] .mp-pill:not(.due),
 .map[data-due-only] .mp-node:not(.has-due) {
@@ -999,6 +1030,33 @@ a.tile:hover .ar {
 }
 .map-side .label {
   margin: 0;
+}
+/* Facts about the item (level, optional), not controls: no hover, no cursor. */
+.map-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.map-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--c-line-2);
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--c-fg-2);
+  white-space: nowrap;
+}
+.map-chip.opt {
+  border-style: dashed;
+}
+.map-why {
+  margin: -4px 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--c-fg-3);
 }
 .map-prog {
   display: flex;
@@ -1170,6 +1228,12 @@ a.tile:hover .ar {
   gap: 10px;
   padding: 14px 16px 0;
 }
+.lc-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .lc-ti {
   padding: 8px 16px 12px;
   font: 600 17px/1.25 var(--f-display);
@@ -1279,6 +1343,9 @@ a.tile:hover .ar {
   white-space: normal;
   min-width: 200px;
 }
+.tb td.tt .opt-tag {
+  margin-left: 8px;
+}
 .tb tr.grp td .label {
   margin-right: 10px;
 }
@@ -1300,6 +1367,30 @@ a.tile:hover .ar {
   }
   .filter {
     width: 100%;
+  }
+  /* A filter group wider than the phone wraps its buttons instead of
+     running off the edge (the level group needs about 430px). */
+  .cat-bar .seg {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  /* Number, lesson, and status must fit 390px without sideways scrolling:
+     the title wraps (an OPTIONAL tag drops under it) and the cells tighten. */
+  .tb th,
+  .tb td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .tb .no {
+    width: 44px;
+  }
+  .tb td.tt {
+    min-width: 0;
+  }
+  /* A track's row ("02 OOP & Advanced Python  PART 1 · PROGRAMMING") is
+     the widest line in the table; let its part label wrap under it. */
+  .tb tr.grp td {
+    white-space: normal;
   }
 }
 

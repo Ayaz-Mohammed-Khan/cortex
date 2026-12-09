@@ -478,6 +478,21 @@ body.cx {
 .diff[data-l='3'] i b {
   background: var(--lv);
 }
+/* An optional lesson or topic (roadmap `tier: 'advanced'`): safe to skip on a
+   first pass. Dashed like everything else that can wait (planned topics). */
+.opt-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 7px;
+  border: 1px dashed color-mix(in srgb, var(--c-fg-3) 70%, transparent);
+  border-radius: 999px;
+  font: 400 10px/1.6 var(--f-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-fg-3);
+  white-space: nowrap;
+  vertical-align: 0.1em;
+}
 .panel {
   background: var(--c-surface);
   border: 1px solid var(--c-line);
