@@ -41,6 +41,9 @@ your recall all stay in sync automatically.
   (`/data-science`) with every track in study order, and a **Map**
   (`/data-science/map`) that draws the whole syllabus on one spine. Select any
   track or topic for what it covers, what to know first, and its lessons.
+  Every topic shows its level, and topics you can safely skip on a first pass are
+  tagged **Optional** on the map, the track pages, the lessons, and the catalog
+  (which can show core lessons only).
   Planned subjects with a syllabus (MLOps) get the same pages. The old
   `/roadmap` URL redirects to the subject page.
 - 🔗 **Automatic deep-linking.** A subject-agnostic matcher connects syllabus
@@ -193,8 +196,9 @@ src/
 │  └─ *.ts          progress, scratchpad, search, toc, seo, theme, section
 └─ styles/
 scripts/            content sync, note scaffolder, syllabus/prereq/quiz validators
-ASSETS/             figure tools: matplotlib figures and HTML schematics, each
-                    checked (and safely repaired) before it is written
+ASSETS/             figure tools: matplotlib plots and HTML schematics, each
+                    checked (and safely repaired) before it is written, and a
+                    checker for the seaborn snapshots in the lessons
 ```
 
 ## Contributing

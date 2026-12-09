@@ -1357,6 +1357,17 @@ a.tile:hover .ar {
     display: none;
   }
 }
+/* The catalog drops its secondary columns (track, questions, links) by its
+   own width, not the viewport's: with the sidebar open, a 1024 to 1279px
+   screen leaves it 670 to 830px, and every column needs about 906px. */
+.cat-tb {
+  container-type: inline-size;
+}
+@container (max-width: 919px) {
+  .cat-tb .opt-md {
+    display: none;
+  }
+}
 @media (max-width: 560px) {
   .tb .opt-sm {
     display: none;
