@@ -166,7 +166,18 @@ Use blockquote callouts:
 > Body text.
 ```
 
-Types: `note`, `info`, `tip`, `warning`, `example`.
+Types: `note`, `info`, `tip`, `warning`, `example`, and `important` (a key
+idea, used rarely). Each draws as a thing from a desk under a small word label:
+an index card, a sticky note, hazard tape ("Watch out"), numbered squared
+paper, and a "Key idea" stamp.
+
+- Title the opening and closing callouts exactly `> [!info] Where this fits`
+  and `> [!info] Continues to`. The site finds them by that title and draws a
+  bookmark and a ticket.
+- A callout without a title shows only its kind's word, so add a title when it
+  says more than "Tip".
+- In a `note` or `info` callout, write inline fractions with `\frac`, not
+  `\dfrac`: the card's ruled lines fit a text-size fraction only.
 
 ## Math
 

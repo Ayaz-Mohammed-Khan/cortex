@@ -368,41 +368,393 @@
   text-align: center;
 }
 
-/* ---------- Callouts ---------- */
+/* ---------- Callouts: the desk ----------
+   Each kind of callout is a thing from a student's desk, so a reader can tell
+   what it is before reading a word (option C of
+   docs/demos/cortex-callouts-v2.html, chosen in round 5):
+     note, info        an index card: a red header line, blue rules under the text
+     tip               a sticky note with its corner folded
+     warning           hazard tape across the top, the text open beneath it
+     example           squared exercise paper, a red margin, the number circled
+     important         stamped "Key idea"
+     Where this fits   a ribbon bookmark hanging into the page
+     Continues to      a ticket with a perforated stub
+   The kind is always a word (the callout's ::before label), never only a
+   picture. remark-callouts.ts adds `data-callout-title` (the title as a slug,
+   which finds the two context callouts) and `data-callout-untitled` (no title
+   was written, so the word stands alone instead of over a repeated "Tip").
+   The paper, ink, and tape tones are the `--co-*` tokens in base.css. These
+   rules also undo global.css's older card: its border, surface, inner accent
+   rule (its `::before`), and title icon. */
+.cx .note-body {
+  /* The callouts' phone layout follows the column, not the viewport. Nothing
+     inside the body is fixed-positioned (the image lightbox is appended to
+     <body>), and the style containment this brings keeps the example
+     counter inside the lesson. */
+  container-type: inline-size;
+  counter-reset: cx-example;
+}
 .cx .note-body blockquote.callout {
-  --callout-surface: var(--c-surface);
-  --callout-border: var(--c-line);
-  --callout-title-color: var(--c-fg);
-  --callout-body-color: var(--c-fg-2);
-  margin: 1.6em 0;
-  padding: 14px 18px 14px 26px;
-  border-radius: var(--r);
+  --co-word: 'Note';
+  --co-kt: var(--c-fg-3);
+  position: relative;
+  margin: 2.1em 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
   box-shadow: none;
   font: 400 16.5px/1.62 var(--f-read);
+  color: var(--c-fg-2);
 }
+/* The kind's word label. */
 .cx .note-body blockquote.callout::before {
-  left: 12px;
-  top: 14px;
-  bottom: 14px;
+  content: var(--co-word);
+  position: static;
+  /* global.css pins its accent rule to the left edge, top to bottom; clear
+     those offsets so a kind that positions its label (the stamp) sets its own. */
+  inset: auto;
+  display: block;
+  width: auto;
+  border-radius: 0;
+  background: none;
+  font: 400 10px/1.5 var(--f-label);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--co-kt);
 }
-.cx .note-body :where(.callout-title) {
-  font: 600 14.5px/1.35 var(--f-ui);
-  letter-spacing: -0.005em;
+.cx .note-body blockquote.callout .callout-title {
+  display: block;
+  font: 600 16px/1.38 var(--f-ui);
+  letter-spacing: -0.008em;
+  color: var(--c-fg);
 }
-.cx .note-body blockquote.callout-note {
-  --callout-accent: var(--c-fg-3);
+.cx .note-body blockquote.callout .callout-title::before {
+  content: none;
 }
+.cx .note-body blockquote.callout[data-callout-untitled] .callout-title {
+  display: none;
+}
+.cx .note-body blockquote.callout .callout-body {
+  margin-top: 0;
+  color: inherit;
+}
+/* :where() keeps this at the specificity of the kinds' own spacing rules
+   below (the index card's 28px rhythm), so those win by coming later. */
+.cx .note-body blockquote.callout .callout-body :where(p) {
+  margin: 0 0 0.7em;
+}
+.cx .note-body blockquote.callout .callout-body > :first-child {
+  margin-top: 0;
+}
+.cx .note-body blockquote.callout .callout-body > :last-child {
+  margin-bottom: 0;
+}
+/* Paper is narrower than the column (the example's margin takes 52 to 62px),
+   so a long inline identifier may break anywhere rather than run off it. */
+.cx .note-body blockquote.callout :where(code):not(pre code) {
+  overflow-wrap: anywhere;
+}
+
+/* Note and info: an index card, a red line under its head, and blue rules
+   every 28px that the text sits on (blocks keep that rhythm: no margins, one
+   ruled line between them). The context callouts are info too: they keep the
+   red line and the rules, on their own bookmark and ticket. */
 .cx .note-body blockquote.callout-info {
-  --callout-accent: var(--c-info);
+  --co-word: 'Info';
 }
+.cx .note-body blockquote.callout-note,
+.cx .note-body blockquote.callout-info:not([data-callout-title='where-this-fits'], [data-callout-title='continues-to']) {
+  --co-kt: var(--co-card-red-t);
+  padding: 13px 22px 8px;
+  border-radius: 3px;
+  background: var(--co-card);
+  box-shadow:
+    0 1px 0 var(--c-line-2),
+    0 14px 26px -20px var(--co-shadow);
+}
+.cx .note-body :is(blockquote.callout-note, blockquote.callout-info) .callout-title {
+  margin-top: 3px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid var(--co-card-red);
+}
+.cx .note-body :is(blockquote.callout-note, blockquote.callout-info)[data-callout-untitled]::before {
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid var(--co-card-red);
+}
+.cx .note-body :is(blockquote.callout-note, blockquote.callout-info) .callout-body {
+  padding-top: 5px;
+  line-height: 28px;
+  background-image: repeating-linear-gradient(transparent 0 26px, var(--co-card-rule) 26px 27px, transparent 27px 28px);
+}
+.cx .note-body :is(blockquote.callout-note, blockquote.callout-info) .callout-body > *,
+.cx .note-body :is(blockquote.callout-note, blockquote.callout-info) .callout-body :where(li, li > p, li > ul, li > ol) {
+  margin: 0;
+}
+.cx .note-body :is(blockquote.callout-note, blockquote.callout-info) .callout-body > * + * {
+  margin-top: 28px;
+}
+/* Inline math on the rules: KaTeX's own leading (its larger font at
+   line-height 1.2) makes a line holding a subscript, a root, or a small
+   fraction up to 9px taller and walks the text off the rules, so the outer
+   KaTeX box adds none; the formula itself still takes the room it draws in. */
+.cx .note-body :is(blockquote.callout-note, blockquote.callout-info) .callout-body .katex {
+  line-height: 0;
+}
+/* A display-style fraction inline (`\dfrac`: its rows are full-size `.mord`
+   instead of KaTeX's `.mtight` script size) or an inline matrix is taller
+   than a ruled line wherever it sits, so that card goes without its rules
+   rather than letting the text drift between them. */
+.cx .note-body :is(blockquote.callout-note, blockquote.callout-info) .callout-body:has(.katex .mtable, .mfrac > .vlist-t > .vlist-r > .vlist > span > .pstrut + .mord) {
+  background-image: none;
+}
+
+/* Tip: a sticky note with its corner folded (the corner is cut away and the
+   fold drawn back over it). */
 .cx .note-body blockquote.callout-tip {
-  --callout-accent: var(--c-ok);
+  --co-word: 'Tip';
+  --co-kt: var(--co-slip-label);
+  max-width: 480px;
+  margin-left: 18px;
+  padding: 14px 22px 24px;
+  color: var(--co-slip-ink);
+  background: var(--co-slip);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18.4px), calc(100% - 18.4px) 100%, 0 100%);
 }
+.cx .note-body blockquote.callout-tip::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18.4px;
+  height: 18.4px;
+  background: linear-gradient(to bottom right, var(--co-slip-fold) 50%, transparent 50%);
+}
+.cx .note-body blockquote.callout-tip .callout-title {
+  margin-top: 4px;
+  color: var(--co-slip-ink);
+}
+.cx .note-body blockquote.callout-tip .callout-body {
+  margin-top: 4px;
+}
+.cx .note-body blockquote.callout-tip :where(code):not(pre code) {
+  border-color: transparent;
+  background: var(--co-slip-code);
+  color: var(--co-slip-ink);
+}
+
+/* Warning: hazard tape across the top, "Watch out" on its solid end, the
+   text open beneath it. */
 .cx .note-body blockquote.callout-warning {
-  --callout-accent: var(--c-warn);
+  --co-word: 'Watch out';
+  --co-kt: var(--co-tape-ink);
+  margin: 2.4em 0;
 }
+.cx .note-body blockquote.callout-warning::before {
+  height: 22px;
+  margin: 0 0 12px;
+  padding-left: 12px;
+  line-height: 22px;
+  letter-spacing: 0.16em;
+  background:
+    repeating-linear-gradient(-45deg, var(--co-tape) 0 9px, var(--co-tape-dark) 9px 18px) 118px 0 / calc(100% - 118px) 100% no-repeat,
+    var(--co-tape);
+}
+.cx .note-body blockquote.callout-warning .callout-title,
+.cx .note-body blockquote.callout-warning .callout-body {
+  padding-left: 12px;
+}
+.cx .note-body blockquote.callout-warning .callout-title {
+  margin-bottom: 5px;
+}
+
+/* Example: squared exercise paper with a red margin line, numbered in the
+   margin as if circled by hand (the number is a visual index only, so it is
+   hidden from screen readers, which hear the "Example" label). */
 .cx .note-body blockquote.callout-example {
-  --callout-accent: var(--c-accent);
+  --co-word: 'Example';
+  --co-kt: var(--c-accent-fg);
+  counter-increment: cx-example;
+  padding: 12px 22px 16px 62px;
+  border-radius: 3px;
+  background-color: var(--co-sheet);
+  background-image:
+    linear-gradient(90deg, transparent 46px, var(--co-sheet-margin) 46px 47.5px, transparent 47.5px),
+    linear-gradient(var(--co-sheet-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--co-sheet-grid) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    16px 16px,
+    16px 16px;
+  box-shadow:
+    0 1px 0 var(--c-line-2),
+    0 14px 26px -20px var(--co-shadow);
+}
+.cx .note-body blockquote.callout-example::after {
+  content: counter(cx-example);
+  content: counter(cx-example) / '';
+  position: absolute;
+  left: 10px;
+  top: 11px;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--c-accent-fg);
+  border-radius: 50%;
+  font: 600 13px/23px var(--f-ui);
+  text-align: center;
+  color: var(--c-accent-fg);
+  transform: rotate(-6deg);
+}
+.cx .note-body blockquote.callout-example .callout-title {
+  margin: 2px 0 4px;
+}
+
+/* Important: a key idea, stamped. */
+.cx .note-body blockquote.callout-important {
+  --co-word: 'Key idea';
+  --co-kt: var(--co-stamp);
+  margin: 2.8em 0 2.4em;
+  padding-top: 38px;
+}
+.cx .note-body blockquote.callout-important::before {
+  position: absolute;
+  left: -2px;
+  top: 0;
+  padding: 4px 11px 3px;
+  border: 2px solid var(--co-stamp);
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 2px var(--c-bg),
+    inset 0 0 0 3px color-mix(in srgb, var(--co-stamp) 70%, transparent);
+  font-size: 11.5px;
+  letter-spacing: 0.2em;
+  transform: rotate(-3.5deg);
+  transform-origin: left bottom;
+}
+.cx .note-body blockquote.callout-important .callout-title {
+  font-size: 15px;
+  color: var(--c-fg-2);
+}
+.cx .note-body blockquote.callout-important .callout-body {
+  margin-top: 4px;
+  font-size: 19.5px;
+  line-height: 1.55;
+  color: var(--c-fg);
+}
+
+/* Where this fits (the lesson's opening callout): a ribbon bookmark hanging
+   into the page, the head as a small label, the text in italics on the card's
+   rules (28px lines, so the rules stay under the text). */
+.cx .note-body blockquote.callout[data-callout-title='where-this-fits'] {
+  margin: 0 0 2.1em;
+  padding: 4px 0 0 40px;
+}
+.cx .note-body blockquote.callout[data-callout-title='where-this-fits']::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: -24px;
+  width: 17px;
+  height: 64px;
+  background: var(--c-accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+}
+.cx .note-body blockquote.callout:is([data-callout-title='where-this-fits'], [data-callout-title='continues-to']) .callout-title {
+  font: 400 10px/1.5 var(--f-label);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--c-accent-fg);
+}
+.cx .note-body blockquote.callout[data-callout-title='where-this-fits'] .callout-body {
+  margin-top: 5px;
+  font: italic 400 18px/28px var(--f-read);
+  color: var(--c-fg);
+}
+.cx .note-body blockquote.callout[data-callout-title='where-this-fits'] a {
+  font-style: normal;
+}
+
+/* Continues to (the lesson's closing callout): a ticket, its stub torn along
+   a perforation, with notches cut where the tear runs. */
+.cx .note-body blockquote.callout[data-callout-title='continues-to'] {
+  --co-stub: 62px;
+  --co-notch:
+    radial-gradient(circle at calc(100% - var(--co-stub)) 0, transparent 9px, #000 9.5px) top / 100% 51% no-repeat,
+    radial-gradient(circle at calc(100% - var(--co-stub)) 100%, transparent 9px, #000 9.5px) bottom / 100% 51% no-repeat;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--co-stub);
+  max-width: 580px;
+  margin-top: 2.8em;
+  border-radius: 10px;
+  background: var(--co-ticket);
+  -webkit-mask: var(--co-notch);
+  mask: var(--co-notch);
+}
+.cx .note-body blockquote.callout[data-callout-title='continues-to']::before {
+  content: '';
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin: 12px 0;
+  border-left: 2px dashed color-mix(in srgb, var(--c-accent) 45%, transparent);
+}
+.cx .note-body blockquote.callout[data-callout-title='continues-to']::after {
+  content: '\2192';
+  content: '\2192' / '';
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  justify-self: center;
+  font: 500 24px/1 var(--f-ui);
+  color: var(--c-accent-fg);
+}
+.cx .note-body blockquote.callout[data-callout-title='continues-to'] .callout-title {
+  grid-column: 1;
+  grid-row: 1;
+  padding: 14px 20px 0;
+}
+.cx .note-body blockquote.callout[data-callout-title='continues-to'] .callout-body {
+  grid-column: 1;
+  grid-row: 2;
+  padding: 5px 20px 16px;
+}
+.cx .note-body blockquote.callout[data-callout-title='continues-to'] a.wikilink {
+  font-weight: 600;
+}
+/* A link to a lesson not written yet stays dashed, one step darker than
+   elsewhere: the ticket's tint is darker than the page (4.4:1 otherwise). */
+.cx .note-body blockquote.callout[data-callout-title='continues-to'] a.wikilink-missing {
+  color: var(--c-fg-2);
+}
+
+/* A phone-width column: tighter paper, the sticky note flush left. */
+@container (max-width: 560px) {
+  .cx .note-body blockquote.callout-tip {
+    margin-left: 0;
+  }
+  .cx .note-body blockquote.callout-note,
+  .cx .note-body blockquote.callout-info:not([data-callout-title='where-this-fits'], [data-callout-title='continues-to']) {
+    padding: 12px 16px 6px;
+  }
+  .cx .note-body blockquote.callout-example {
+    padding: 12px 16px 14px 52px;
+    background-image:
+      linear-gradient(90deg, transparent 38px, var(--co-sheet-margin) 38px 39.5px, transparent 39.5px),
+      linear-gradient(var(--co-sheet-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--co-sheet-grid) 1px, transparent 1px);
+  }
+  .cx .note-body blockquote.callout-example::after {
+    left: 6px;
+  }
+  .cx .note-body blockquote.callout[data-callout-title='where-this-fits'] {
+    padding-left: 32px;
+  }
+  .cx .note-body blockquote.callout[data-callout-title='where-this-fits']::before {
+    left: 0;
+    width: 15px;
+  }
+  .cx .note-body blockquote.callout[data-callout-title='continues-to'] {
+    --co-stub: 50px;
+  }
 }
 
 /* ---------- Code ---------- */

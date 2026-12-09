@@ -93,6 +93,27 @@
   --lv-2: #7ea6f6;
   --lv-3: #ec7a82;
   --c-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(236, 235, 228, 0.07);
+  /* Callouts, "the desk" (content.css): the index card, sticky note, hazard
+     tape, exercise sheet, stamp, and ticket. In the dark theme the paper is
+     dark paper; every text tone clears 4.5:1 on its own paper. */
+  --co-card: #171b25;
+  --co-card-rule: rgba(126, 166, 246, 0.13);
+  --co-card-red: rgba(226, 114, 122, 0.55);
+  --co-card-red-t: #e88b92;
+  --co-slip: #3a3219;
+  --co-slip-fold: #5a4d26;
+  --co-slip-ink: #f3ead0;
+  --co-slip-label: #e3cf8f;
+  --co-slip-code: rgba(255, 255, 255, 0.08);
+  --co-tape: #e0a65a;
+  --co-tape-dark: #15110a;
+  --co-tape-ink: #1d1408;
+  --co-sheet: #141822;
+  --co-sheet-grid: rgba(236, 235, 228, 0.05);
+  --co-sheet-margin: rgba(226, 114, 122, 0.34);
+  --co-stamp: #e2727a;
+  --co-ticket: #1b1d33;
+  --co-shadow: rgba(0, 0, 0, 0.6);
   /* Paper glyph on the accent badge (legible at 16px in a dark tab bar). */
   --logo-bg: #8f84ff;
   --logo-fg: #f6f5f0;
@@ -127,6 +148,25 @@
   --lv-2: #2f6fd6;
   --lv-3: #c03a45;
   --c-shadow: 0 24px 60px -24px rgba(30, 30, 60, 0.28), 0 0 0 1px rgba(26, 26, 26, 0.07);
+  /* Callouts, "the desk" (content.css). */
+  --co-card: #fffefa;
+  --co-card-rule: rgba(47, 111, 214, 0.16);
+  --co-card-red: rgba(204, 62, 74, 0.6);
+  --co-card-red-t: #b0303b;
+  --co-slip: #fbefb8;
+  --co-slip-fold: #e4d184;
+  --co-slip-ink: #2d2814;
+  --co-slip-label: #7a6512;
+  --co-slip-code: rgba(0, 0, 0, 0.06);
+  --co-tape: #c7851f;
+  --co-tape-dark: #1d1d1f;
+  --co-tape-ink: #1d1408;
+  --co-sheet: #fdfdfb;
+  --co-sheet-grid: rgba(47, 111, 214, 0.085);
+  --co-sheet-margin: rgba(204, 62, 74, 0.36);
+  --co-stamp: #b8323d;
+  --co-ticket: #efedfc;
+  --co-shadow: rgba(30, 30, 60, 0.22);
   --logo-bg: #5b45e0;
   --logo-fg: #ffffff;
 }

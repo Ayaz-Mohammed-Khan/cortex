@@ -133,6 +133,11 @@ export const sanitizeSchema: Schema = {
       'className',
     ],
 
+    // Callouts (remark-callouts.ts): the title as a slug, and a marker for a
+    // callout written without a title. Both are inert styling hooks (the
+    // stylesheet gives "Where this fits" and "Continues to" their own look and
+    // hides the repeated "Tip" title), never a script vector.
+    blockquote: [...(defaultSchema.attributes?.blockquote ?? []), 'dataCalloutTitle', 'dataCalloutUntitled'],
     // Syntax-highlight containers (Shiki) may carry a language marker + tabindex.
     pre: [...(defaultSchema.attributes?.pre ?? []), 'className', 'style', 'tabIndex', 'dataLanguage'],
     code: [...(defaultSchema.attributes?.code ?? []), 'className', 'style'],
