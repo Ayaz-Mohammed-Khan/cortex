@@ -1,69 +1,161 @@
 ---
 /**
- * Category listing page body (task 17.4; Req 5.2, 5.7).
+ * Track page body (task 17.4; Req 5.2, 5.7), redesigned.
  *
- * Lists a Category's child Categories and Notes in display order (the tree is
- * pre-ordered by the Ingestion Domain). When the Category has no children, a
- * "no content" message is shown instead (Req 5.7).
+ * A track is a Category: its header names the part of the subject it belongs
+ * to and its number in study order, then every child is a card in display
+ * order (the tree is pre-ordered by the Ingestion Domain, so this component
+ * never re-sorts). A lesson card shows its code ("10.03"), title, first
+ * figure (or a generated pattern when the lesson has none), reading time,
+ * question count, level, and the reader's status, which the
+ * `./progress-marks` island fills from the local store. A child Category
+ * (a section inside the track) gets a smaller card with its lesson count.
+ *
+ * Below the cards: the syllabus topics of this track that have no lesson yet
+ * ("planned"), and a link on to the next track. When the Category has no
+ * children the "no content" message is shown and nothing else, so an empty
+ * track renders no list and no links (Req 5.7).
  */
-import type { CategoryNode } from '@/lib/ingest/types';
+import type { CategoryNode, TreeNode } from '@/lib/ingest/types';
+import { cardPattern } from '@/lib/covers';
+
+/** Per-lesson card data computed by the route (all optional for tests). */
+export interface CardMeta {
+  minutes: number;
+  questions: number;
+  difficulty?: 'beginner' | 'intermediate' | 'advanced';
+  /** Optimized first-figure URL, when the lesson has a figure. */
+  thumb?: string;
+}
 
 interface Props {
   node: CategoryNode;
+  /** Card data keyed by lesson route. */
+  meta?: Record<string, CardMeta>;
+  /** The track's number in study order (1-based); 0 or absent when unplaced. */
+  trackNo?: number;
+  /** "Part 4 · Core machine learning". */
+  part?: string;
+  /** Syllabus topics of this track that have no lesson yet. */
+  planned?: string[];
+  /** The next track in study order. */
+  nextTrack?: { name: string; href: string; no: number } | null;
 }
 
-const { node } = Astro.props;
+const { node, meta = {}, trackNo = 0, part, planned = [], nextTrack = null } = Astro.props;
 const children = node.children;
+const pad = (n: number) => String(n).padStart(2, '0');
+const codeFor = (i: number) => (trackNo ? `${pad(trackNo)}.${pad(i + 1)}` : pad(i + 1));
+const countLessons = (nodes: readonly TreeNode[]): number =>
+  nodes.reduce((s, n) => s + (n.kind === 'note' ? 1 : countLessons(n.children)), 0);
+const lessonCount = countLessons(children);
+const lessonRoutes = children.filter((c) => c.kind === 'note').map((c) => c.route);
+const LEVEL = {
+  beginner: { label: 'Beginner', l: 1 },
+  intermediate: { label: 'Intermediate', l: 2 },
+  advanced: { label: 'Advanced', l: 3 },
+} as const;
 ---
 
-<div class="min-w-0">
-  <h1 class="text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-    {node.displayName}
-  </h1>
+<div class="trk min-w-0">
+  <header class="trk-h">
+    <p class="label">{part || 'Track'}</p>
+    <h1 class="disp2">{node.displayName}</h1>
+  </header>
 
   {
     children.length === 0 ? (
-      <p class="mt-6 rounded-md border border-dashed border-gray-300 px-4 py-6 text-gray-600 dark:border-gray-700 dark:text-gray-400">
-        This category has no content yet.
-      </p>
+      <p class="empty-box">This category has no content yet.</p>
     ) : (
-      <ul class="mt-6 grid gap-3 sm:grid-cols-2">
-        {children.map((child) => (
-          <li class="min-w-0">
-            <a
-              href={child.route}
-              class="flex min-w-0 items-start gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-accent-500 hover:bg-accent-50/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:border-white/10 dark:bg-white/[0.02] dark:hover:border-accent-500 dark:hover:bg-accent-950/30"
-            >
-              <span
-                aria-hidden="true"
-                class="mt-0.5 shrink-0 text-gray-400 dark:text-gray-500"
-              >
-                {child.kind === 'category' ? (
-                  <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                    <path d="M3 5a2 2 0 0 1 2-2h3l2 2h5a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5z" />
-                  </svg>
-                ) : (
-                  <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                    <path
-                      fill-rule="evenodd"
-                      d="M4 4a2 2 0 0 1 2-2h5.586A2 2 0 0 1 13 2.586L15.414 5A2 2 0 0 1 16 6.414V16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4zm2 6a1 1 0 0 1 1-1h6a1 1 0 1 1 0 2H7a1 1 0 0 1-1-1zm1 3a1 1 0 1 0 0 2h6a1 1 0 1 0 0-2H7z"
-                      clip-rule="evenodd"
-                    />
-                  </svg>
-                )}
-              </span>
-              <span class="min-w-0">
-                <span class="block break-words font-medium text-gray-900 dark:text-gray-100">
-                  {child.displayName}
-                </span>
-                <span class="mt-0.5 block text-xs uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                  {child.kind === 'category' ? 'Category' : 'Note'}
-                </span>
-              </span>
+      <>
+        <div class="mod-rail">
+          <span class="label">Track</span>
+          {trackNo > 0 && <span class="num">{pad(trackNo)}</span>}
+          <span class="label">{lessonCount} {lessonCount === 1 ? 'lesson' : 'lessons'}</span>
+          <span class="ln" aria-hidden="true"></span>
+          {lessonRoutes.length > 0 && (
+            <span class="label" data-routes-progress={lessonRoutes.join('|')} hidden>
+              <span data-rp-text></span>
+            </span>
+          )}
+        </div>
+        <ul class="lcs">
+          {children.map((child, i) => {
+            if (child.kind === 'category') {
+              const n = countLessons(child.children);
+              return (
+                <li>
+                  <a class="lc sub" href={child.route}>
+                    <div class="lc-top">
+                      <span class="label">{codeFor(i)}</span>
+                      <span class="label">Section</span>
+                    </div>
+                    <span class="lc-ti">{child.displayName}</span>
+                    <div class="lc-ft">
+                      <span class="label">
+                        {n} {n === 1 ? 'lesson' : 'lessons'}
+                      </span>
+                    </div>
+                  </a>
+                </li>
+              );
+            }
+            const m = meta[child.route];
+            const lv = m?.difficulty ? LEVEL[m.difficulty] : null;
+            return (
+              <li>
+                <a class="lc" href={child.route}>
+                  <div class="lc-top">
+                    <span class="label">{codeFor(i)}</span>
+                    <span class="status" data-route-status={child.route} hidden></span>
+                  </div>
+                  <span class="lc-ti">{child.displayName}</span>
+                  <div class:list={['lc-art', !m?.thumb && 'pat']}>
+                    {m?.thumb ? (
+                      <img src={m.thumb} alt="" loading="lazy" decoding="async" />
+                    ) : (
+                      <Fragment set:html={cardPattern('ds', child.displayName)} />
+                    )}
+                  </div>
+                  <div class="lc-ft">
+                    <span class="label">{m ? `${m.minutes} min · ${m.questions} questions` : 'Lesson'}</span>
+                    {lv && (
+                      <span class="diff" data-l={lv.l} title={lv.label}>
+                        <i aria-hidden="true">
+                          <b />
+                          <b />
+                          <b />
+                        </i>
+                        <span class="sr-only-c">{lv.label}</span>
+                      </span>
+                    )}
+                  </div>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+        {planned.length > 0 && (
+          <p class="trk-next">
+            <span>
+              <b>Planned in this track:</b> {planned.join(', ')}. They appear here once written.
+            </span>
+          </p>
+        )}
+        {nextTrack && (
+          <div class="trk-next">
+            <span class="label">Next track</span>
+            <a class="btn" href={nextTrack.href}>
+              {pad(nextTrack.no)} {nextTrack.name}
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
             </a>
-          </li>
-        ))}
-      </ul>
+          </div>
+        )}
+      </>
     )
   }
 </div>
+
+<script>
+  import './progress-marks';
+</script>

@@ -1,54 +1,31 @@
 ---
 /**
- * Backlinks / "Referenced by" (Tier 3).
+ * Backlinks: "Linked from" (Tier 3).
  *
- * Rendered at the bottom of a Note page, ABOVE `PrevNext`, listing the OTHER
- * published notes that link TO the current note via `[[wikilinks]]`. The refs
- * are precomputed once per build by `buildBacklinkIndex` (surfaced through
- * `loadSite().backlinks`) and arrive already de-duplicated and sorted by display
- * name, so this component is pure rendering.
- *
- * The whole nav is omitted when there are no references (the page template
- * only renders it for a non-empty `refs`). It is `data-pagefind-ignore` so these
- * link labels don't pollute the search index, and each link carries a hover
- * state + visible focus ring for keyboard operability, matching `PrevNext` and
- * the TOC accent styling.
+ * Other published lessons that link TO this one, precomputed at build time by
+ * the backlink index. Rendered in the lesson's right rail on wide screens and
+ * at the end of the lesson on narrow ones. `data-pagefind-ignore` keeps these
+ * titles out of the search index.
  */
-import type { BacklinkRef } from '@/lib/content';
+import type { BacklinkRef } from '@/lib/markdown/backlink-index';
 
 interface Props {
   refs: BacklinkRef[];
+  /** 'rail' (compact list) or 'inline' (end of lesson). */
+  variant?: 'rail' | 'inline';
 }
-
-const { refs } = Astro.props;
+const { refs, variant = 'rail' } = Astro.props;
 ---
 
-{
-  refs.length > 0 && (
-    <nav
-      aria-label="Referenced by"
-      data-pagefind-ignore
-      class="mt-12 border-t border-gray-200 pt-8 dark:border-white/10"
-    >
-      <p class="mb-3 flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-        {/* Small link icon leading the "Referenced by" label. */}
-        <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-          <path d="M8.5 5.5a3 3 0 0 1 0 4.24l-1.06 1.06a3 3 0 0 1-4.24-4.24l1.5-1.5a1 1 0 1 1 1.42 1.42l-1.5 1.5a1 1 0 1 0 1.4 1.4l1.07-1.05a1 1 0 0 0 0-1.42 1 1 0 0 1 1.41-1.41zm3-1a3 3 0 0 1 4.24 4.24l-1.5 1.5a1 1 0 1 1-1.42-1.42l1.5-1.5a1 1 0 1 0-1.4-1.4l-1.07 1.05a1 1 0 0 0 0 1.42 1 1 0 0 1-1.41 1.41 3 3 0 0 1 0-4.24z" />
-        </svg>
-        Referenced by
-      </p>
-      <ul class="flex flex-col gap-1.5">
-        {refs.map((ref) => (
-          <li>
-            <a
-              href={ref.route}
-              class="inline-block rounded text-accent-700 underline decoration-accent-300 decoration-dotted underline-offset-2 transition-colors hover:text-accent-800 hover:decoration-accent-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:text-accent-300 dark:decoration-accent-500/60 dark:hover:text-accent-200"
-            >
-              {ref.displayName}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  )
-}
+{refs.length > 0 && (
+  <section class:list={['bl', variant]} aria-label="Linked from" data-pagefind-ignore>
+    <p class="label bl-h">Linked from <span class="bl-n">{refs.length}</span></p>
+    <ul>
+      {refs.map((r) => (
+        <li>
+          <a href={r.route}>{r.displayName}</a>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

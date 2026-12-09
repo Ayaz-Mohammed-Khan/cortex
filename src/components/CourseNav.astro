@@ -1,0 +1,173 @@
+---
+/**
+ * Course navigation: the sidebar on lesson, track, and subject pages.
+ *
+ * Replaces the generic folder tree with the subject's own structure, taken
+ * from its roadmap: "Part N" groups (the roadmap phases), numbered tracks in
+ * study order with their lesson counts, planned tracks shown muted, and the
+ * open track's lessons with a check square that the `./nav-progress` island
+ * fills when the lesson is complete.
+ *
+ * Contracts kept for the islands and tests:
+ *   - `[data-nav-toggle]` buttons inside an `<li>`, each paired with a
+ *     `:scope > [data-nav-children]` list (`./nav-drawer` expands/collapses).
+ *   - Lesson links carry `data-nav-route`, and their `[data-nav-done]` box
+ *     toggles `.nav-done-hidden` (`./nav-progress`).
+ * The open state is rendered on the server from `computeNavState`, so the
+ * active path is visible with no JavaScript.
+ */
+import type { CategoryNode, NoteNode, TreeNode } from '@/lib/ingest/types';
+import type { NavState } from '@/lib/nav-state';
+import { LIVE_SUBJECTS, trackNumber } from '@/data/subjects';
+
+interface Props {
+  tree: CategoryNode;
+  navState: NavState;
+  currentRoute: string;
+}
+const { tree, navState, currentRoute } = Astro.props;
+
+const subject = LIVE_SUBJECTS[0];
+const spineList = subject?.roadmap?.spine ?? [];
+const phaseList = subject?.roadmap?.phases ?? [];
+
+const categories = tree.children.filter((c): c is CategoryNode => c.kind === 'category');
+const byName = new Map(categories.map((c) => [c.displayName.trim().toLowerCase(), c]));
+const used = new Set<CategoryNode>();
+
+const notesOf = (cat: CategoryNode): NoteNode[] => {
+  const out: NoteNode[] = [];
+  const walk = (nodes: readonly TreeNode[]) => {
+    for (const n of nodes) {
+      if (n.kind === 'note') out.push(n);
+      else walk(n.children);
+    }
+  };
+  walk(cat.children);
+  return out;
+};
+
+interface TrackRow {
+  label: string;
+  no: number;
+  cat?: CategoryNode;
+  lessons: NoteNode[];
+  open: boolean;
+  current: boolean;
+}
+const rowFor = (label: string): TrackRow => {
+  const step = spineList.find((s) => s.label === label);
+  const cat = byName.get((step?.match ?? label).trim().toLowerCase());
+  if (cat) used.add(cat);
+  const lessons = cat ? notesOf(cat) : [];
+  const open = !!cat && (navState.isExpanded(cat.route) || lessons.some((l) => l.route === currentRoute));
+  return { label, no: trackNumber(subject!, label), cat, lessons, open, current: cat?.route === currentRoute };
+};
+const parts = phaseList.map((p, i) => ({ name: p.name, index: i + 1, rows: p.tracks.map(rowFor) }));
+const others: TrackRow[] = categories
+  .filter((c) => !used.has(c))
+  .map((cat) => {
+    const lessons = notesOf(cat);
+    return {
+      label: cat.displayName,
+      no: 0,
+      cat,
+      lessons,
+      open: navState.isExpanded(cat.route) || lessons.some((l) => l.route === currentRoute),
+      current: cat.route === currentRoute,
+    };
+  });
+const total = categories.reduce((s, c) => s + notesOf(c).length, 0);
+const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+---
+
+<nav class="ct" aria-label="Course navigation">
+  {subject && (
+    <a href={`/${subject.slug}`} aria-current={currentRoute === `/${subject.slug}` ? 'page' : undefined}>
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-5 2v14l5-2 6 2 5-2V4l-5 2z"></path><path d="M9 4v14M15 6v14"></path></svg>
+      <span class="nm">{subject.name} overview</span>
+    </a>
+  )}
+  <a href="/graph" aria-current={currentRoute === '/graph' ? 'page' : undefined}>
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="2.2"></circle><circle cx="17.5" cy="5.5" r="2.2"></circle><circle cx="15" cy="17.5" r="2.2"></circle><path d="M8.1 7.7 13.4 16M8.2 6.6l7.1-.8M16.9 7.6l-1.4 7.7"></path></svg>
+    <span class="nm">Graph of ideas</span>
+  </a>
+  <a href={`/${tree.slug}`} aria-current={currentRoute === `/${tree.slug}` ? 'page' : undefined}>
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M9.5 4v16"></path><path d="m14 5 4.5 14.5"></path></svg>
+    <span class="nm">Every lesson</span><span class="cnt">{total}</span>
+  </a>
+
+  <ul class="ct-list" role="tree" aria-label={subject?.name ?? 'Tracks'}>
+    {parts.map((part) => (
+      <li class="ct-part" role="none">
+        <div class="ct-sec label" role="presentation">Part {part.index} · {part.name}</div>
+        <ul role="group" class="ct-group">
+          {part.rows.map((row) => (
+            <li class="ct-track" role="treeitem" aria-expanded={row.cat ? (row.open ? 'true' : 'false') : undefined}>
+              {row.cat ? (
+                <>
+                  <div class="ct-head">
+                    <a href={row.cat.route} aria-current={row.current ? 'page' : undefined}>
+                      <span class="no">{String(row.no).padStart(2, '0')}</span>
+                      <span class="nm">{row.label}</span>
+                      <span class="cnt">{row.lessons.length}</span>
+                    </a>
+                    <button type="button" class="tg" data-nav-toggle aria-expanded={row.open ? 'true' : 'false'} aria-label={`Toggle ${row.label}`} set:html={chev} />
+                  </div>
+                  <ul class="ct-kids" data-nav-children hidden={!row.open} role="group">
+                    {row.lessons.map((l) => (
+                      <li role="none">
+                        <a href={l.route} data-nav-route={l.route} aria-current={l.route === currentRoute ? 'page' : undefined} role="treeitem">
+                          <span class="ck nav-done-hidden" data-nav-done aria-hidden="true"></span>
+                          <span class="nm">{l.displayName}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <span class="ct-row pl" title="Planned">
+                  <span class="no">{String(row.no).padStart(2, '0')}</span>
+                  <span class="nm">{row.label}</span>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </li>
+    ))}
+    {others.length > 0 && (
+      <li class="ct-part" role="none">
+        <div class="ct-sec label" role="presentation">More</div>
+        <ul role="group" class="ct-group">
+          {others.map((row) => (
+            <li class="ct-track" role="treeitem" aria-expanded={row.open ? 'true' : 'false'}>
+              <div class="ct-head">
+                <a href={row.cat!.route} aria-current={row.current ? 'page' : undefined}>
+                  <span class="nm">{row.label}</span>
+                  <span class="cnt">{row.lessons.length}</span>
+                </a>
+                <button type="button" class="tg" data-nav-toggle aria-expanded={row.open ? 'true' : 'false'} aria-label={`Toggle ${row.label}`} set:html={chev} />
+              </div>
+              <ul class="ct-kids" data-nav-children hidden={!row.open} role="group">
+                {row.lessons.map((l) => (
+                  <li role="none">
+                    <a href={l.route} data-nav-route={l.route} aria-current={l.route === currentRoute ? 'page' : undefined} role="treeitem">
+                      <span class="ck nav-done-hidden" data-nav-done aria-hidden="true"></span>
+                      <span class="nm">{l.displayName}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </li>
+    )}
+  </ul>
+</nav>
+
+<script>
+  import './nav-drawer';
+  import './nav-progress';
+</script>

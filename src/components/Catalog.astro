@@ -1,0 +1,159 @@
+---
+/**
+ * The catalog (`/notes`): every published lesson in one filterable table.
+ *
+ * Lessons are grouped by track in study order (the content tree's order) and
+ * numbered like their track cards ("10.03"). Each row shows the lesson's
+ * track, level, reading time, question count, how many lessons it links with
+ * (its degree in the graph of ideas), and the reader's status, which the
+ * `./progress-marks` island fills from the local store.
+ *
+ * The `./catalog` island adds filtering by text, level, and status. Without
+ * JavaScript the full table still renders and every lesson stays one link
+ * away, so the filters are an enhancement only.
+ */
+import type { LoadedSite } from '@/lib/content';
+import type { GraphData } from '@/lib/graph-data';
+import type { CategoryNode, NoteNode, TreeNode } from '@/lib/ingest/types';
+import { LIVE_SUBJECTS, phaseOfTrack, trackNumber } from '@/data/subjects';
+
+interface Props {
+  site: LoadedSite;
+  graph: GraphData;
+}
+const { site, graph } = Astro.props;
+
+const subject = LIVE_SUBJECTS[0];
+const byId = new Map(graph.nodes.map((n) => [n.id, n]));
+const pad = (n: number) => String(n).padStart(2, '0');
+const minutes = (words: number) => Math.max(1, Math.round(words / 230));
+const LEVEL: Record<string, string> = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' };
+const LEVEL_N: Record<string, number> = { beginner: 1, intermediate: 2, advanced: 3 };
+
+const notesOf = (cat: CategoryNode): NoteNode[] => {
+  const out: NoteNode[] = [];
+  const walk = (nodes: readonly TreeNode[]) => {
+    for (const n of nodes) {
+      if (n.kind === 'note') out.push(n);
+      else walk(n.children);
+    }
+  };
+  walk(cat.children);
+  return out;
+};
+
+const groups = site.tree.children
+  .filter((c): c is CategoryNode => c.kind === 'category')
+  .map((cat) => {
+    const no = subject ? trackNumber(subject, cat.displayName) : 0;
+    const ph = subject ? phaseOfTrack(subject, cat.displayName) : undefined;
+    return {
+      cat,
+      no,
+      part: ph ? `Part ${ph.index + 1} · ${ph.phase.name}` : '',
+      rows: notesOf(cat).map((n, i) => ({
+        note: n,
+        code: no ? `${pad(no)}.${pad(i + 1)}` : pad(i + 1),
+        g: byId.get(n.route),
+      })),
+    };
+  })
+  .filter((g) => g.rows.length > 0);
+const total = groups.reduce((s, g) => s + g.rows.length, 0);
+---
+
+<header class="cat-h">
+  <p class="label">Catalog · {total} lessons · {groups.length} tracks</p>
+  <h1 class="disp2">Every lesson</h1>
+  <p class="lede">The whole notebook in study order. Filter by level or by where you are, or open the graph to see how the ideas connect.</p>
+</header>
+
+<div class="cat-bar" data-catalog-controls>
+  <label class="sr-only-c" for="cat-q">Filter lessons</label>
+  <input id="cat-q" class="filter" type="search" placeholder="Filter lessons" autocomplete="off" spellcheck="false" data-cat-q />
+  <div class="seg" role="group" aria-label="Level">
+    <button type="button" data-cat-level="" aria-pressed="true">All levels</button>
+    <button type="button" data-cat-level="beginner" aria-pressed="false">Beginner</button>
+    <button type="button" data-cat-level="intermediate" aria-pressed="false">Intermediate</button>
+    <button type="button" data-cat-level="advanced" aria-pressed="false">Advanced</button>
+  </div>
+  <div class="seg" role="group" aria-label="Status">
+    <button type="button" data-cat-st="" aria-pressed="true">Any status</button>
+    <button type="button" data-cat-st="todo" aria-pressed="false">Not started</button>
+    <button type="button" data-cat-st="done" aria-pressed="false">Completed</button>
+    <button type="button" data-cat-st="due" aria-pressed="false">Due</button>
+  </div>
+  <span class="label cat-n" data-cat-count aria-live="polite">{total} lessons</span>
+</div>
+
+<div class="tb-wrap">
+  <table class="tb">
+    <caption class="sr-only-c">Every published lesson, grouped by track</caption>
+    <thead>
+      <tr>
+        <th scope="col">#</th>
+        <th scope="col">Lesson</th>
+        <th scope="col" class="opt-md">Track</th>
+        <th scope="col" class="opt-sm">Level</th>
+        <th scope="col" class="rn opt-sm">Reading</th>
+        <th scope="col" class="rn opt-md">Questions</th>
+        <th scope="col" class="rn opt-md">Links</th>
+        <th scope="col">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {groups.map((grp) => (
+        <>
+          <tr class="grp" data-cat-grp={grp.cat.route}>
+            <td colspan="8">
+              {grp.no > 0 && <span class="label">{pad(grp.no)}</span>}
+              <a href={grp.cat.route}>{grp.cat.displayName}</a>
+              {grp.part && <span class="label" style="margin-left:10px">{grp.part}</span>}
+            </td>
+          </tr>
+          {grp.rows.map((r) => (
+            <tr
+              data-cat-row
+              data-cat-grp-of={grp.cat.route}
+              data-route={r.note.route}
+              data-level={r.g?.difficulty ?? ''}
+              data-text={`${r.note.displayName} ${grp.cat.displayName}`.toLowerCase()}
+            >
+              <td class="no">{r.code}</td>
+              <td class="tt">
+                <a href={r.note.route}>{r.note.displayName}</a>
+              </td>
+              <td class="opt-md">{grp.cat.displayName}</td>
+              <td class="opt-sm">
+                {r.g?.difficulty ? (
+                  <span class="diff" data-l={LEVEL_N[r.g.difficulty]}>
+                    <i aria-hidden="true">
+                      <b />
+                      <b />
+                      <b />
+                    </i>
+                    {LEVEL[r.g.difficulty]}
+                  </span>
+                ) : (
+                  'Not set'
+                )}
+              </td>
+              <td class="rn opt-sm">{r.g ? `${minutes(r.g.words)} min` : ''}</td>
+              <td class="rn opt-md">{r.g?.q || '0'}</td>
+              <td class="rn opt-md">{r.g?.deg ?? 0}</td>
+              <td>
+                <span class="status" data-route-status={r.note.route} hidden></span>
+              </td>
+            </tr>
+          ))}
+        </>
+      ))}
+    </tbody>
+  </table>
+</div>
+<p class="empty" data-cat-empty hidden>No lessons match these filters.</p>
+
+<script>
+  import './catalog';
+  import './progress-marks';
+</script>

@@ -1,0 +1,53 @@
+---
+/**
+ * Subject page header, shared by a subject's Curriculum and Map views.
+ *
+ * Curriculum: the subject's promise as a display headline, its blurb, and its
+ * folder cover. Map: a compact headline. Both end with the view tabs
+ * (Curriculum, Map, Every lesson), real links with `aria-current`, so each
+ * view is its own static page that works without JavaScript and can be
+ * linked to directly.
+ */
+import type { Subject } from '@/data/subjects';
+import { cover, hasCover } from '@/lib/covers';
+
+interface Props {
+  subject: Subject;
+  view: 'curriculum' | 'map';
+  lessons: number;
+  tracksTotal: number;
+  questions: number;
+}
+const { subject, view, lessons, tracksTotal, questions } = Astro.props;
+const base = `/${subject.slug}`;
+const fmt = (n: number) => n.toLocaleString('en-US');
+---
+
+<div class:list={['c-head', view === 'map' && 'compact']}>
+  <div>
+    <p class="label">
+      {subject.name} · {tracksTotal} tracks · {lessons} lessons · {fmt(questions)} questions
+    </p>
+    {
+      view === 'map' ? (
+        <h1 class="disp1">
+          The whole path, <span class="accent-word">one map.</span>
+        </h1>
+      ) : (
+        <h1 class="disp1">
+          Learn {subject.name.toLowerCase()} from <span class="accent-word">first principles.</span>
+        </h1>
+      )
+    }
+    {view !== 'map' && <p class="lede">{subject.blurb}</p>}
+  </div>
+  {view !== 'map' && hasCover(subject.id) && <div class="c-cov" set:html={cover(subject.id)} />}
+</div>
+
+<slot />
+
+<nav class="tabs sub-tabs" aria-label="Subject views">
+  <a href={base} aria-current={view === 'curriculum' ? 'page' : undefined}>Curriculum</a>
+  <a href={`${base}/map`} aria-current={view === 'map' ? 'page' : undefined}>Map</a>
+  <a href="/notes">Every lesson</a>
+</nav>

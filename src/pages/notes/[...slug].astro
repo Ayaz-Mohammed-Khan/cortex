@@ -1,27 +1,31 @@
 ---
 /**
- * Note and Category listing routes (tasks 9.1 + 21.1).
+ * Lesson, track, and catalog routes (tasks 9.1 + 21.1), redesigned.
  *
  * `getStaticPaths` emits, from the ingested notes tree, one pre-rendered route
- * per published Note and one listing route per Category (including the section
- * root `/notes`). Everything is derived once by the memoized `loadSite()`
- * bridge, so this file only maps that data to Astro paths and composes the
+ * per published Note (a LESSON), one per Category (a TRACK page), and the
+ * section root `/notes` (the CATALOG of every lesson). Everything is derived
+ * once by the memoized `loadSite()` bridge; this file maps that data to the
  * presentation components:
  *
- *   Layout (shell + nav + theme + search)
- *     ├─ SeoHead            → head slot (title/description/canonical/JSON-LD)
- *     ├─ Breadcrumbs        → ancestor chain
- *     ├─ NoteContent        → rendered Markdown (note routes)   OR
- *     │  CategoryListing    → child listing (category routes)
- *     └─ TableOfContents    → toc slot (note routes with ≥2 headings)
+ *   Layout
+ *     ├─ SeoHead                       → head slot
+ *     ├─ lesson:  NoteContent + Backlinks (inline) + PrevNext
+ *     │           rail: TableOfContents + LocalGraph + Backlinks
+ *     ├─ track:   CategoryListing (lesson cards with figures, counts, status)
+ *     └─ catalog: Catalog (filterable table of every lesson)
  *
- * All output is static (`prerender = true`) so each Note is delivered as HTML
- * pre-rendered at build time (Req 9.1).
+ * All output is static (`prerender = true`).
  */
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import { loadSite, renderNote } from '@/lib/content';
 import { prerequisitesFor } from '@/data/prerequisites';
 import { buildToc, type TocEntry } from '@/lib/toc';
-import type { CategoryRef } from '@/lib/ingest/types';
+import { buildGraph, neighbourhood } from '@/lib/graph-data';
+import { LIVE_SUBJECTS, phaseOfTrack, trackNumber } from '@/data/subjects';
+import { reportErrorUrl } from '@/lib/links';
+import type { CategoryNode, CategoryRef, TreeNode } from '@/lib/ingest/types';
 import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
 import Layout from '@/components/Layout.astro';
 import SeoHead from '@/components/SeoHead.astro';
@@ -29,9 +33,10 @@ import Breadcrumbs from '@/components/Breadcrumbs.astro';
 import NoteContent from '@/components/NoteContent.astro';
 import PrevNext from '@/components/PrevNext.astro';
 import Backlinks from '@/components/Backlinks.astro';
-import CategoryListing from '@/components/CategoryListing.astro';
+import CategoryListing, { type CardMeta } from '@/components/CategoryListing.astro';
+import Catalog from '@/components/Catalog.astro';
 import TableOfContents from '@/components/TableOfContents.astro';
-
+import LocalGraph from '@/components/LocalGraph.astro';
 export const prerender = true;
 
 export async function getStaticPaths() {
@@ -45,16 +50,67 @@ export async function getStaticPaths() {
 interface Props {
   route: string;
 }
-
 const { route } = Astro.props;
 const site = await loadSite();
 const data = site.byRoute.get(route);
 if (!data) {
   throw new Error(`No page data for route "${route}"`);
 }
-
 const siteBase = Astro.site?.href;
+const subject = LIVE_SUBJECTS[0];
+const graph = buildGraph(site);
 
+// ---- Shared helpers ------------------------------------------------------
+const WPM = 230;
+const wordsOf = (body: string) =>
+  body
+    .replace(/^---[\s\S]*?---/, '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean).length;
+const minutesOf = (words: number) => Math.max(1, Math.round(words / WPM));
+/** A lesson's Markdown body, from the loaded collection (no file reads). */
+const bodyOf = (route: string) => {
+  const d = site.byRoute.get(route);
+  return d && d.kind === 'note' ? d.content.body : '';
+};
+const trackOfNote = (ancestors: CategoryRef[]) => ancestors[1] ?? null;
+const lessonsOf = (cat: CategoryNode) => {
+  const out: { route: string; displayName: string; sourcePath?: string }[] = [];
+  const walk = (nodes: readonly TreeNode[]) => {
+    for (const n of nodes) {
+      if (n.kind === 'note') out.push(n);
+      else walk(n.children);
+    }
+  };
+  walk(cat.children);
+  return out;
+};
+
+// Figure thumbnails for track cards: every note image, optimized at build.
+const IMAGES = import.meta.glob<ImageMetadata>('/src/content/notes/**/ASSETS/*.{png,jpg,jpeg,webp}', {
+  eager: true,
+  import: 'default',
+});
+const FIRST_IMG = /!\[[^\]]*\]\(\.\/ASSETS\/([^)\s]+)\)/;
+// Ingestion re-anchors every note under a synthetic root (see `@/lib/content`),
+// so a note's `sourcePath` is `/__notes_root__/<path under src/content/notes>`.
+const SYNTHETIC_ROOT = /^\/__notes_root__\//;
+async function thumbFor(sourcePath: string | undefined, body: string): Promise<string | undefined> {
+  if (!sourcePath) return undefined;
+  const m = body.match(FIRST_IMG);
+  if (!m) return undefined;
+  const rel = sourcePath.replace(/\\/g, '/').replace(SYNTHETIC_ROOT, '');
+  const dir = rel.includes('/') ? rel.replace(/\/[^/]+$/, '') : '';
+  const key = `/src/content/notes/${dir ? dir + '/' : ''}ASSETS/${decodeURIComponent(m[1]!)}`;
+  const meta = IMAGES[key];
+  if (!meta) return undefined;
+  const img = await getImage({ src: meta, width: 560, format: 'webp', quality: 78 });
+  return img.src;
+}
+
+// ---- Page data -----------------------------------------------------------
 let toc: TocEntry[] = [];
 let Content: AstroComponentFactory | undefined;
 let categoryPath = '';
@@ -64,53 +120,57 @@ let description: string | null = null;
 let difficulty: 'beginner' | 'intermediate' | 'advanced' | undefined;
 let runnable: boolean | undefined;
 let prerequisites: { label: string; href: string | null }[] = [];
-
-// Prev/next published-Note neighbours (Tier 3). `site.entries` is already in
-// display order, so the neighbours are simply the adjacent entries.
+let kicker = '';
+let trackLink: { name: string; href: string } | null = null;
+let minutes = 0;
+let summary: string | undefined;
+let objectives: string[] = [];
 type NoteLink = { route: string; displayName: string };
 let prev: NoteLink | undefined;
 let next: NoteLink | undefined;
-
-// Backlinks ("Referenced by"): other published notes that link TO this one.
-// Precomputed once per build by `loadSite()`; empty array when none resolve.
 const backlinks = data.kind === 'note' ? (site.backlinks.get(route) ?? []) : [];
-
-const displayName =
-  data.kind === 'note' ? data.content.displayName : data.node.displayName;
+const displayName = data.kind === 'note' ? data.content.displayName : data.node.displayName;
 
 if (data.kind === 'note') {
   const rendered = await renderNote(data.entry);
   Content = rendered.Content;
-  toc = buildToc(
-    rendered.headings.map((h) => ({ depth: h.depth, text: h.text, slug: h.slug })),
-  );
+  toc = buildToc(rendered.headings.map((h) => ({ depth: h.depth, text: h.text, slug: h.slug })));
   breadcrumbs = data.content.ancestors;
-  // Category path excludes the section landing (index 0) and the Note itself.
   categoryPath = data.content.ancestors
     .slice(1)
-    .map((ancestor) => ancestor.displayName)
+    .map((a) => a.displayName)
     .join(' / ');
   body = data.content.body;
   description = data.content.description ?? null;
   difficulty = data.entry.data.difficulty;
-  // Opt-in flag for in-browser runnable Python. Passed to NoteContent, which
-  // marks `.note-body` so the `./runnable-code` island upgrades python fences.
   runnable = data.entry.data.runnable;
+  summary = data.entry.data.summary;
+  objectives = data.entry.data.objectives ?? [];
+  minutes = minutesOf(wordsOf(data.content.body));
+
   // Prerequisites come from the single source of truth (`src/data/
-  // prerequisites.ts`), keyed by this note's Display_Name, NOT from the note's
-  // frontmatter. This is what keeps the "Prerequisites" line here identical to
-  // the roadmap modal's "Learn first" row — both read the same map. Resolve the
-  // names to note routes (case-insensitive) so each becomes a link when it
-  // names a real note; unresolved names stay as plain text.
+  // prerequisites.ts`), keyed by Display_Name, so this list always matches the
+  // roadmap. Names resolve to routes case-insensitively.
   const prereqNames = prerequisitesFor(displayName);
   if (prereqNames.length > 0) {
-    const routeByName = new Map(
-      site.entries.map((e) => [e.displayName.trim().toLowerCase(), e.route]),
-    );
+    const routeByName = new Map(site.entries.map((e) => [e.displayName.trim().toLowerCase(), e.route]));
     prerequisites = prereqNames.map((name) => ({
       label: name,
       href: routeByName.get(name.trim().toLowerCase()) ?? null,
     }));
+  }
+
+  // Kicker: Part · phase · track · Lesson i of n.
+  const track = trackOfNote(data.content.ancestors);
+  if (track) {
+    trackLink = { name: track.displayName, href: track.route };
+    const trackNode = site.byRoute.get(track.route);
+    const lessons = trackNode && trackNode.kind === 'category' ? lessonsOf(trackNode.node) : [];
+    const i = lessons.findIndex((l) => l.route === route) + 1;
+    const ph = subject ? phaseOfTrack(subject, track.displayName) : undefined;
+    kicker = [ph ? `Part ${ph.index + 1} · ${ph.phase.name}` : null, track.displayName, i > 0 ? `Lesson ${i} of ${lessons.length}` : null]
+      .filter(Boolean)
+      .join(' · ');
   }
 
   const currentIndex = site.entries.findIndex((entry) => entry.route === route);
@@ -123,17 +183,63 @@ if (data.kind === 'note') {
 } else {
   breadcrumbs = data.ancestors;
 }
+
+// Track page: per-lesson card data.
+const isRoot = data.kind === 'category' && data.node.route === `/${site.tree.slug}`;
+const cardMeta: Record<string, CardMeta> = {};
+let trackHead: { no: number; part: string } | null = null;
+let plannedTopics: string[] = [];
+let nextTrack: { name: string; href: string; no: number } | null = null;
+if (data.kind === 'category' && !isRoot) {
+  for (const l of lessonsOf(data.node)) {
+    const src = bodyOf(l.route);
+    const entry = site.byRoute.get(l.route);
+    cardMeta[l.route] = {
+      minutes: minutesOf(wordsOf(src)),
+      questions: site.quizzes.get(l.route)?.questions.length ?? 0,
+      difficulty: entry && entry.kind === 'note' ? entry.entry.data.difficulty : undefined,
+      thumb: await thumbFor(l.sourcePath, src),
+    };
+  }
+  const ph = subject ? phaseOfTrack(subject, data.node.displayName) : undefined;
+  trackHead = {
+    no: subject ? trackNumber(subject, data.node.displayName) : 0,
+    part: ph ? `Part ${ph.index + 1} · ${ph.phase.name}` : '',
+  };
+
+  // Syllabus topics of this track with no lesson yet, and the next track in
+  // study order that has lessons (planned tracks have no page to link to).
+  const spineList = subject?.roadmap?.spine ?? [];
+  const noteNames = new Set(site.entries.map((e) => e.displayName.trim().toLowerCase()));
+  const key = data.node.displayName.trim().toLowerCase();
+  const at = spineList.findIndex((s) => (s.match ?? s.label).trim().toLowerCase() === key);
+  const step = at >= 0 ? spineList[at] : undefined;
+  if (step) {
+    plannedTopics = [...(step.left ?? []), ...(step.right ?? [])]
+      .filter((t) => !noteNames.has((t.match ?? t.label).trim().toLowerCase()))
+      .map((t) => t.label);
+    const categoryByName = new Map(
+      site.tree.children.filter((c) => c.kind === 'category').map((c) => [c.displayName.trim().toLowerCase(), c]),
+    );
+    for (let i = at + 1; i < spineList.length; i++) {
+      const s = spineList[i]!;
+      const cat = categoryByName.get((s.match ?? s.label).trim().toLowerCase());
+      if (cat) {
+        nextTrack = { name: s.label, href: cat.route, no: i + 1 };
+        break;
+      }
+    }
+  }
+}
+
+const chrome = data.kind === 'note' ? 'docs' : 'app';
+const local = data.kind === 'note' ? neighbourhood(graph, route) : null;
 ---
 
-<Layout
-  tree={site.tree}
-  siteModel={site.siteModel}
-  currentRoute={route}
-  sectionSlug={site.tree.slug}
->
+<Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome={chrome}>
   <SeoHead
     slot="head"
-    displayName={displayName}
+    displayName={isRoot ? 'Catalog' : displayName}
     route={route}
     site={siteBase}
     body={body}
@@ -141,16 +247,12 @@ if (data.kind === 'note') {
     article={data.kind === 'note' ? data.content : undefined}
   />
 
-  {data.kind === 'note' && toc.length > 0 && (
-    <TableOfContents slot="toc" entries={toc} />
-  )}
+  {data.kind === 'note' && toc.length > 0 && <TableOfContents slot="toc" entries={toc} />}
+  {data.kind === 'note' && local && <LocalGraph slot="rail" data={local} current={route} />}
+  {data.kind === 'note' && backlinks.length > 0 && <Backlinks slot="rail" refs={backlinks} variant="rail" />}
 
-  {breadcrumbs.length > 0 && (
-    <Breadcrumbs ancestors={breadcrumbs} current={displayName} />
-  )}
-
-  <div class="mt-4">
-    {data.kind === 'note' && Content ? (
+  {data.kind === 'note' && Content ? (
+    <>
       <NoteContent
         displayName={displayName}
         categoryPath={categoryPath}
@@ -160,17 +262,31 @@ if (data.kind === 'note') {
         runnable={runnable}
         prerequisites={prerequisites}
         quiz={site.quizzes.get(route) ?? null}
+        kicker={kicker}
+        track={trackLink}
+        minutes={minutes}
+        summary={summary}
+        objectives={objectives}
+        reportUrl={reportErrorUrl(displayName, route)}
       />
-    ) : (
-      data.kind === 'category' && <CategoryListing node={data.node} />
-    )}
-
-    {data.kind === 'note' && backlinks.length > 0 && (
-      <Backlinks refs={backlinks} />
-    )}
-
-    {data.kind === 'note' && (prev || next) && (
-      <PrevNext prev={prev} next={next} />
-    )}
-  </div>
+      {backlinks.length > 0 && <Backlinks refs={backlinks} variant="inline" />}
+      {(prev || next) && <PrevNext prev={prev} next={next} />}
+    </>
+  ) : isRoot ? (
+    <Catalog site={site} graph={graph} />
+  ) : (
+    data.kind === 'category' && (
+      <>
+        {breadcrumbs.length > 0 && <Breadcrumbs ancestors={breadcrumbs} current={displayName} />}
+        <CategoryListing
+          node={data.node}
+          meta={cardMeta}
+          trackNo={trackHead?.no}
+          part={trackHead?.part}
+          planned={plannedTopics}
+          nextTrack={nextTrack}
+        />
+      </>
+    )
+  )}
 </Layout>

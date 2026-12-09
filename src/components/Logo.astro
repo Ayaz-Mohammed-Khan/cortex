@@ -1,0 +1,29 @@
+---
+/**
+ * The Cortex mark: three connected nodes on a rounded badge, a nod to the
+ * linked-notes graph. Colours come from the `--logo-bg` and `--logo-fg` tokens
+ * in `src/styles/cortex/base.css`, so the mark changes with the theme: a
+ * luminous lavender badge with an ink glyph on dark pages, and a deep violet
+ * badge with a white glyph on light pages. The favicon swaps to match (see
+ * `theme.ts`). Decorative: the wordmark beside it carries the accessible name.
+ */
+interface Props {
+  size?: number;
+  class?: string;
+}
+const { size = 24, class: cls = '' } = Astro.props;
+---
+
+<svg class:list={['logo', cls]} width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+  <rect class="logo-bg" width="32" height="32" rx="8"></rect>
+  <g class="logo-ln" stroke-width="2" stroke-linecap="round">
+    <line x1="10" y1="11" x2="21" y2="9"></line>
+    <line x1="10" y1="11" x2="13" y2="22"></line>
+    <line x1="13" y1="22" x2="21" y2="9"></line>
+  </g>
+  <g class="logo-dt">
+    <circle cx="10" cy="11" r="3.2"></circle>
+    <circle cx="21" cy="9" r="3.2"></circle>
+    <circle cx="13" cy="22" r="3.2"></circle>
+  </g>
+</svg>

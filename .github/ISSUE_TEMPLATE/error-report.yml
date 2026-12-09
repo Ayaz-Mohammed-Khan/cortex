@@ -1,0 +1,38 @@
+name: Report an error
+description: Something in a lesson is wrong, unclear, or broken.
+title: "Error: "
+labels: ["error-report"]
+body:
+  - type: input
+    id: lesson
+    attributes:
+      label: Lesson
+      description: The lesson's address. Filled in for you when you use the link at the end of a lesson.
+      placeholder: "/notes/regression/gradient-descent"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of problem
+      options:
+        - A fact or formula is wrong
+        - An explanation is unclear
+        - A quiz question or answer is wrong
+        - Code does not run or gives a different result
+        - A figure, link, or layout is broken
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: Quote the sentence, formula, or question if you can, and say what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Evidence (optional)
+      description: A source, a worked calculation, or a screenshot that shows the correct version.

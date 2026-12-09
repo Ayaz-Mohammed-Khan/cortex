@@ -686,10 +686,46 @@ function advanceReview(): void {
   else finishReview();
 }
 
-/** End the review session: clear any queue and return to the roadmap. */
+/** End the review session: clear any queue and return to My learning. */
 function finishReview(): void {
   writeQueue([]);
-  window.location.href = '/';
+  window.location.href = '/me';
+}
+
+/**
+ * Keyboard answering while the quiz dialog is open: digits 1 to 9 pick the
+ * matching option, Enter moves to the next question (or the result), and Space
+ * flips a flashcard. Typing in a field is never intercepted.
+ */
+function onKeydown(event: KeyboardEvent): void {
+  const dlg = dialog();
+  if (!dlg || !dlg.open || event.metaKey || event.ctrlKey || event.altKey) return;
+  const el = event.target as HTMLElement | null;
+  if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+  if (/^[1-9]$/.test(event.key)) {
+    const opts = [...dlg.querySelectorAll<HTMLButtonElement>('[data-quiz-opt]')];
+    const opt = opts[Number(event.key) - 1];
+    if (opt && !opt.disabled) {
+      event.preventDefault();
+      opt.click();
+    }
+    return;
+  }
+  if (event.key === 'Enter') {
+    const nextBtn = dlg.querySelector<HTMLButtonElement>('[data-quiz-next]');
+    if (nextBtn && !nextBtn.disabled && el?.tagName !== 'BUTTON') {
+      event.preventDefault();
+      nextBtn.click();
+    }
+    return;
+  }
+  if (event.key === ' ') {
+    const flip = dlg.querySelector<HTMLButtonElement>('[data-quiz-flip]');
+    if (flip && el?.tagName !== 'BUTTON') {
+      event.preventDefault();
+      flip.click();
+    }
+  }
 }
 
 /** Close on a backdrop click (native dialog reports target === dialog). */
@@ -767,6 +803,7 @@ function bind(): void {
 }
 
 document.addEventListener('click', onClick);
+document.addEventListener('keydown', onKeydown);
 document.addEventListener('astro:page-load', bind);
 // A fail (or a review becoming due) changes the lock; refresh the banner live.
 onStoreChange(syncBanner);

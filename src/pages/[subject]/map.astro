@@ -1,0 +1,198 @@
+---
+/**
+ * Subject page, Map view (`/<subject>/map`): the whole syllabus as one map.
+ *
+ * The redesign of the old detailed roadmap. Every track sits on a central
+ * spine in study order, under its part heading; its topics hang off it as
+ * pills, balanced left and right. All geometry is computed at build time by
+ * `@/lib/roadmap-model` and drawn as one static SVG that scales with its
+ * container (and scrolls sideways on phones rather than shrinking its text).
+ *
+ * The `./subject-map` island adds the reader's state from the local store:
+ * ticked and due pills, a progress ring per track, "your path so far" along
+ * the spine, and a side panel that opens on click or Enter with the topic's
+ * concepts deep-linked to the headings that cover them, its prerequisites,
+ * and its lessons. Filters hide planned topics or dim everything not due.
+ */
+import { loadSite } from '@/lib/content';
+import { buildRoadmapModel, type MapItem } from '@/lib/roadmap-model';
+import { LIVE_SUBJECTS, type Subject } from '@/data/subjects';
+import { SUGGEST_TOPIC_URL } from '@/lib/links';
+import Layout from '@/components/Layout.astro';
+import SeoHead from '@/components/SeoHead.astro';
+import SubjectHeader from '@/components/SubjectHeader.astro';
+export const prerender = true;
+
+export function getStaticPaths() {
+  return LIVE_SUBJECTS.map((s) => ({ params: { subject: s.slug }, props: { subjectId: s.id } }));
+}
+interface Props {
+  subjectId: string;
+}
+const { subjectId } = Astro.props as Props;
+const subject = LIVE_SUBJECTS.find((s) => s.id === subjectId) as Subject;
+const site = await loadSite();
+const model = await buildRoadmapModel(site, subject.roadmap!);
+const m = model.layout;
+const route = `/${subject.slug}/map`;
+
+const lessons = model.tracks.flatMap((t) => t.lessons);
+const questions = lessons.reduce((s, l) => s + (site.quizzes.get(l.route)?.questions.length ?? 0), 0);
+const pad = (n: number) => String(n).padStart(2, '0');
+const C = 2 * Math.PI * 10;
+const firstY = m.rows[0]?.cy ?? 0;
+const endY = m.rows[m.rows.length - 1]?.cy ?? 0;
+
+// Side-panel payload: every item without the nested topic objects.
+const payload = {
+  suggest: SUGGEST_TOPIC_URL,
+  parts: model.parts.map((p) => p.name),
+  items: Object.fromEntries(
+    Object.values(model.items).map((it: MapItem) => {
+      const t = model.tracks.find((x) => x.id === it.id);
+      return [
+        it.id,
+        t
+          ? { ...it, topics: t.topics.map((x) => x.id), lessons: t.lessons, no: t.no, part: t.part }
+          : { ...it, trackLabel: model.items[it.track ?? '']?.label ?? '' },
+      ];
+    }),
+  ),
+};
+---
+
+<Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome="app">
+  <SeoHead
+    slot="head"
+    displayName={`${subject.name} map`}
+    route={route}
+    site={Astro.site?.href}
+    body={null}
+    description={`Every ${subject.name} track and topic on one map, with your progress.`}
+  />
+
+  <SubjectHeader subject={subject} view="map" lessons={lessons.length} tracksTotal={model.tracks.length} questions={questions} />
+
+  <div class="map-top" data-pagefind-ignore>
+    <ul class="map-legend" aria-label="Legend">
+      <li><i class="lg-path"></i>Your path so far</li>
+      <li><i class="lg-sq on"></i>Completed</li>
+      <li><i class="lg-sq due"></i>Due for review</li>
+      <li><i class="lg-sq"></i>Not started</li>
+      <li><i class="lg-sq pl"></i>Planned</li>
+      <li><i class="lg-ring"></i>Track progress</li>
+    </ul>
+    <div class="map-ctl">
+      <label><input type="checkbox" data-map-planned checked /> Planned topics</label>
+      <label><input type="checkbox" data-map-due /> Only what is due</label>
+    </div>
+  </div>
+
+  <div class="map-wrap" data-map-root data-pagefind-ignore>
+    <div class="map-scroll">
+      <svg class="map" viewBox={`0 0 ${m.W} ${m.H}`} role="group" aria-label={`${subject.name} map: ${model.tracks.length} tracks`} data-map>
+        {m.heads.map((h) => (
+          <g class="mp-head" aria-hidden="true">
+            <line x1="24" x2={m.W - 24} y1={h.y + 30} y2={h.y + 30} />
+            <text class="mp-part" x="24" y={h.y + 18}>PART {pad(h.part + 1)}</text>
+            <text class="mp-phase" x="96" y={h.y + 19}>{h.name}</text>
+          </g>
+        ))}
+        <path class="mp-spine" d={`M${m.sx} ${firstY} V${endY}`} aria-hidden="true" />
+        <path class="mp-spine on" d="" data-map-path aria-hidden="true" />
+        {m.rows.map((r) => {
+          const x0 = m.sx - m.nodeW / 2;
+          const y0 = r.cy - m.nodeH / 2;
+          const live = r.track.lessons.length > 0;
+          const rx = x0 + m.nodeW - 26;
+          const buses = ([-1, 1] as const).map((side) => {
+            const ps = r.pills.filter((p) => p.side === side);
+            if (ps.length === 0) return null;
+            const bus = m.sx + side * m.busOff;
+            const edge = m.sx + side * (m.nodeW / 2);
+            const ys = ps.map((p) => p.y);
+            return { side, ps, bus, edge, min: Math.min(...ys, r.cy), max: Math.max(...ys, r.cy), on: ps.some((p) => p.item.href) };
+          });
+          return (
+            <g class="mp-row" data-map-row={r.track.id}>
+              {buses.map(
+                (b) =>
+                  b && (
+                    <g aria-hidden="true">
+                      <path class:list={['mp-ln', b.on && 'on']} d={`M${b.edge} ${r.cy} H${b.bus} M${b.bus} ${b.min} V${b.max}`} />
+                      {b.ps.map((p) => {
+                        const pe = b.side < 0 ? p.x + p.w : p.x;
+                        return (
+                          <>
+                            <path class:list={['mp-ln', p.item.href && 'on', !p.item.href && 'pl-ln']} d={`M${b.bus} ${p.y} H${pe}`} />
+                            <circle class:list={['mp-dot', p.item.href && 'on']} cx={pe} cy={p.y} r="2.6" />
+                          </>
+                        );
+                      })}
+                    </g>
+                  ),
+              )}
+              {r.pills.map((p) => (
+                <g
+                  class:list={['mp-pill', !p.item.href && 'pl']}
+                  data-mp={p.item.id}
+                  data-mp-route={p.item.linkKind === 'note' ? p.item.href : undefined}
+                  tabindex="0"
+                  role="button"
+                  aria-label={`${p.item.label}${p.item.href ? '' : ', planned'}`}
+                >
+                  <rect x={p.x} y={p.y - m.pillH / 2} width={p.w} height={m.pillH} rx="8" />
+                  <rect class="mp-sq" x={p.x + 11} y={p.y - 5} width="10" height="10" rx="2" />
+                  <path class="mp-tick" d={`M${p.x + 13.2} ${p.y} l2 2 l3.6 -4`} />
+                  <text x={p.x + 30} y={p.y + 4.5}>{p.item.label}</text>
+                </g>
+              ))}
+              <g
+                class:list={['mp-node', live ? 'live' : 'planned']}
+                data-mp={r.track.id}
+                data-mp-routes={r.track.lessons.map((l) => l.route).join('|')}
+                tabindex="0"
+                role="button"
+                aria-label={`Track ${pad(r.track.no)}, ${r.track.label}, ${live ? `${r.track.lessons.length} lessons` : 'planned'}`}
+              >
+                <rect x={x0} y={y0} width={m.nodeW} height={m.nodeH} rx="14" />
+                <text class="mp-no" x={x0 + 18} y={r.cy + 4}>{pad(r.track.no)}</text>
+                <text class:list={['mp-ti', r.longTitle && 'long']} x={x0 + 50} y={r.cy - 3}>{r.track.label}</text>
+                <text class="mp-me" x={x0 + 50} y={r.cy + 15}>
+                  {live ? `${r.track.lessons.length} LESSONS` : 'PLANNED'}
+                  <tspan data-mp-due></tspan>
+                  {` · ${(r.track.difficulty ?? 'core').toUpperCase()}`}
+                </text>
+                {live && (
+                  <>
+                    <circle class="mp-ring-bg" cx={rx} cy={r.cy} r="10" />
+                    <circle
+                      class="mp-ring"
+                      cx={rx}
+                      cy={r.cy}
+                      r="10"
+                      stroke-dasharray={`0 ${C.toFixed(1)}`}
+                      transform={`rotate(-90 ${rx} ${r.cy})`}
+                      data-mp-ring
+                      data-c={C.toFixed(2)}
+                    />
+                    <circle class="mp-ring-done" cx={rx} cy={r.cy} r="11" />
+                    <path class="mp-tick big" d={`M${rx - 5} ${r.cy} l3.5 3.5 l6 -7`} />
+                  </>
+                )}
+              </g>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+    <aside class="map-side" data-map-side hidden aria-live="polite"></aside>
+  </div>
+  <p class="map-hint">Select a track or topic to see what it covers. On a phone, scroll the map sideways.</p>
+
+  <script type="application/json" data-map-data set:html={JSON.stringify(payload)} />
+</Layout>
+
+<script>
+  import '@/components/subject-map';
+</script>

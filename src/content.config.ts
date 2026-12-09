@@ -34,12 +34,22 @@ const notes = defineCollection({
     published: z.boolean().optional().default(true),
     // Optional date; coerced so string frontmatter (e.g. "2025-01-01") parses.
     date: z.coerce.date().optional(),
+    // When the lesson was first written (every note carries it, per the
+    // authoring guide). Drives the catalog's "Added" column and the learning
+    // log's publishing history.
+    created: z.coerce.date().optional(),
     // Optional difficulty of the material (a separate axis from the roadmap's
     // core/advanced "tier", which is about employability). Shown as a badge.
     difficulty: z.enum(['beginner', 'intermediate', 'advanced']).optional(),
     // Optional prerequisites: display names of notes/topics to learn first.
     // Rendered as links under the title (resolved by display name downstream).
     prerequisites: z.array(z.string()).optional(),
+    // Optional one-line intuition shown under the lesson title (the lesson's
+    // mental model in a sentence). Lessons without it simply omit the line.
+    summary: z.string().optional(),
+    // Optional learning objectives ("What you will be able to do"), one short
+    // sentence each. Shown in the lesson header only when present.
+    objectives: z.array(z.string()).optional(),
     // Opt a note into in-browser runnable Python (Pyodide). When `true`, every
     // `python`/`py` code fence in the note becomes a runnable, editable cell
     // (progressive enhancement; the static authored output always remains). An

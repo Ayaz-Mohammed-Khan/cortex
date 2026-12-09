@@ -1,0 +1,5 @@
+# Cloudflare Pages redirects (https://developers.cloudflare.com/pages/configuration/redirects/).
+# The old roadmap page became the Data Science subject page in the redesign;
+# its detailed view is now the subject's Map.
+/roadmap   /data-science   301
+/roadmap/  /data-science   301

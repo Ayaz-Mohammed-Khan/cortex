@@ -2,101 +2,49 @@
 /**
  * Search control + modal dialog (task 18.1; Req 6.2–6.7).
  *
- * A header button opens a native `<dialog>` (keyboard accessible, Escape to
- * close, focus contained while open) holding the query input, a live status
- * line (min-length / searching / no-results / count), and the results list.
- * All behavior — lazy Pagefind load, min-length gating, result capping, and
- * rendering Display_Name + Category path per result — lives in the `./search`
- * island. Pagefind indexes the built site in the `postbuild` step.
+ * A header field button opens a native `<dialog>` (keyboard accessible, Escape
+ * to close, focus trapped by the browser). Every `data-search-*` hook and ARIA
+ * attribute is preserved, so the `./search` island (Pagefind loading, result
+ * rendering, keyboard handling) works unchanged. Extra compact triggers (the
+ * mobile search icon) are bare `[data-search-open]` buttons elsewhere; there
+ * is exactly ONE dialog per document.
  */
 ---
 
-{/*
-  Search trigger. It is a real <button data-search-open> that opens the dialog
-  below, dressed as a Fumadocs-style search FIELD: a full-width rounded control
-  showing the search icon, a muted "Search notes…" placeholder, and a
-  right-aligned ⌘K / Ctrl K keyboard-shortcut hint chip. This component now
-  lives in the LEFT SIDEBAR header (the layout renders it once), so the trigger
-  is full-width in its container and always shows the field styling. All the
-  dialog hooks + behavior live in the `./search` island.
-*/}
 <button
   type="button"
   data-search-open
-  aria-label="Search notes"
+  aria-label="Search lessons"
   aria-keyshortcuts="Control+K"
-  class="inline-flex h-9 w-full items-center gap-2 rounded-lg border border-gray-300 bg-gray-50 px-2.5 text-sm text-gray-600 transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:border-gray-700 dark:bg-white/5 dark:text-gray-400 dark:hover:bg-gray-800"
+  class="srch-field"
 >
-  <svg class="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-    <path
-      fill-rule="evenodd"
-      d="M9 3.5a5.5 5.5 0 1 0 3.4 9.82l3.14 3.14a1 1 0 0 0 1.42-1.42l-3.14-3.14A5.5 5.5 0 0 0 9 3.5zM5.5 9a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"
-      clip-rule="evenodd"></path>
-  </svg>
-  <span>Search notes…</span>
-  <kbd class="kbd-hint ml-auto inline-flex items-center">
-    <span class="hidden lg:inline">Ctrl&nbsp;K</span>
-    <span class="lg:hidden">⌘K</span>
-  </kbd>
+  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m20 20-4.2-4.2"></path></svg>
+  <span class="srch-ph">Search</span>
+  <kbd class="kbd">Ctrl K</kbd>
 </button>
 
-{/*
-  Fumadocs-style centered search modal. A native <dialog> opened via
-  showModal() (see ./search) — it centers by default; the margin/positioning
-  utilities float it near the TOP-center (~12vh from top) with a comfortable
-  max-width, full-width with side padding on small screens. Layout is three
-  stacked bands:
-    1. SEARCH ROW  — magnifier icon + input ("Search") + an `ESC` <kbd>-style
-       chip on the far right (this chip IS the `data-search-close` control).
-    2. STATUS + RESULTS — unchanged hooks driven by ./search.
-  All `data-*` hooks + ARIA are preserved so ./search keeps working untouched.
-*/}
-<dialog
-  data-search-dialog
-  aria-label="Search notes"
-  class="mx-auto mt-[12vh] w-[calc(100%-2rem)] max-w-[640px] overflow-hidden rounded-2xl border border-gray-200 bg-white p-0 text-left shadow-2xl backdrop:bg-gray-900/40 backdrop:backdrop-blur-sm dark:border-white/10 dark:bg-gray-900"
->
-  <div class="flex items-center gap-3 border-b border-gray-100 px-4 py-3.5 focus-within:ring-2 focus-within:ring-accent-500/40 dark:border-white/5">
-    <svg class="h-5 w-5 shrink-0 text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-      <path
-        fill-rule="evenodd"
-        d="M9 3.5a5.5 5.5 0 1 0 3.4 9.82l3.14 3.14a1 1 0 0 0 1.42-1.42l-3.14-3.14A5.5 5.5 0 0 0 9 3.5zM5.5 9a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"
-        clip-rule="evenodd"></path>
-    </svg>
+<dialog data-search-dialog aria-label="Search lessons" class="srch-dialog">
+  <div class="srch-in">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m20 20-4.2-4.2"></path></svg>
     <input
       type="search"
       data-search-input
-      placeholder="Search"
+      placeholder="Search every lesson and heading"
       aria-label="Search query"
       autocomplete="off"
-      class="min-w-0 flex-1 rounded-md bg-transparent px-1 py-2 text-base text-gray-900 placeholder-gray-400 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500/40 dark:text-gray-100"
+      spellcheck="false"
     />
-    <button
-      type="button"
-      data-search-close
-      aria-label="Close search"
-      class="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-[0.7rem] font-semibold uppercase leading-none tracking-wide text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:border-white/10 dark:bg-white/5 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200"
-    >
-      {/* X icon is the obvious click target for a mouse or touch; the "Esc"
-          text stays alongside it as the keyboard hint. Matches the roadmap
-          modal's close control. */}
-      <svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" aria-hidden="true">
-        <path d="M5 5l10 10M15 5L5 15" />
-      </svg>
-      <span>Esc</span>
-    </button>
+    <button type="button" data-search-close aria-label="Close search" class="kbd srch-close">Esc</button>
   </div>
-
-  <p
-    data-search-status
-    role="status"
-    aria-live="polite"
-    class="px-4 py-2.5 text-sm text-gray-500 dark:text-gray-400"
-  >
+  <p data-search-status role="status" aria-live="polite" class="srch-status">
     Type at least 2 characters to search.
   </p>
-
-  <ul data-search-results class="app-scroll max-h-[50vh] overflow-y-auto p-2 pt-0"></ul>
+  <ul data-search-results class="srch-results"></ul>
+  <div class="srch-foot" aria-hidden="true">
+    <span><span class="kbd">&uarr;</span> <span class="kbd">&darr;</span> to move</span>
+    <span><span class="kbd">Enter</span> to open</span>
+    <span class="srch-by">Offline search by Pagefind</span>
+  </div>
 </dialog>
 
 <script>

@@ -58,7 +58,7 @@ export const CONTENT_ROOT = getContentRoot();
  * Tailwind `@theme` wiring already support any number of palettes with no
  * component changes.
  */
-export const PALETTES = ['violet'] as const;
+export const PALETTES = ['violet', 'ink'] as const;
 
 /** A valid palette name. */
 export type Palette = (typeof PALETTES)[number];
@@ -67,4 +67,4 @@ export type Palette = (typeof PALETTES)[number];
  * The active accent palette. Change this single value to re-theme the site.
  * Must be one of {@link PALETTES}.
  */
-export const SITE_PALETTE: Palette = 'violet';
+export const SITE_PALETTE: Palette = 'ink';

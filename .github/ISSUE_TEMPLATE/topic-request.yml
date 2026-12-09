@@ -1,0 +1,42 @@
+name: Suggest a topic
+description: Ask for a lesson or a subject that Cortex does not cover yet.
+title: "Topic: "
+labels: ["topic-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting a topic. Accepted topics are written with the same method as every other lesson: the problem first, then the mechanism, a worked example, where it breaks, and a bank of recall questions.
+  - type: input
+    id: topic
+    attributes:
+      label: Topic
+      description: The idea, technique, or tool you want a lesson on.
+      placeholder: "e.g. TCP congestion control"
+    validations:
+      required: true
+  - type: dropdown
+    id: subject
+    attributes:
+      label: Subject
+      options:
+        - Data Science
+        - Computer Networking
+        - Systems and Operating Systems
+        - MLOps and Infrastructure
+        - Software Design
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What do you want to be able to do?
+      description: The problem you are trying to solve, or what confuses you today. This shapes where the lesson starts.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources you trust (optional)
+      description: Videos, articles, books, or papers that cover it well.

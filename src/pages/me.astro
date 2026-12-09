@@ -1,0 +1,203 @@
+---
+/**
+ * My learning (`/me`): everything about the reader's own progress, in one
+ * place. It inherits the review, recall, and data tools that used to sit on
+ * the old roadmap page.
+ *
+ *   - the numbers: lessons completed, reviews due, reviews scheduled, notes;
+ *   - Due for review: every lesson whose review has come due, most overdue
+ *     first, each opening its quiz in review mode, plus "Start review", which
+ *     walks the whole queue (`./review-due`, unchanged);
+ *   - Coming up: reviews due over the next 14 days;
+ *   - Cumulative recall: the weekly and monthly cross-lesson sessions
+ *     (`./recall`, unchanged, with its dialog);
+ *   - Recently completed;
+ *   - Your data: back up the store as JSON, import a backup with a preview
+ *     and a choice of merge or replace, or reset after typing RESET.
+ *
+ * The page is static and identical for everyone; the `./me` island paints it
+ * from this browser's store (`@/lib/store`). Nothing leaves the browser.
+ */
+import { loadSite } from '@/lib/content';
+import Layout from '@/components/Layout.astro';
+import SeoHead from '@/components/SeoHead.astro';
+import type { Quiz } from '@/lib/quiz';
+export const prerender = true;
+
+const site = await loadSite();
+const route = '/me';
+
+// Route -> label for the review and recall islands, and route -> lesson info
+// for this page's own lists.
+const labels: Record<string, string> = {};
+const lessons: Record<string, { name: string; track: string }> = {};
+for (const e of site.entries) {
+  labels[e.route] = e.displayName;
+  lessons[e.route] = { name: e.displayName, track: e.ancestors[1]?.displayName ?? '' };
+}
+const recallBanks: Record<string, Quiz> = Object.fromEntries([...site.quizzes]);
+const total = site.entries.length;
+const icon = (d: string) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+---
+
+<Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome="app">
+  <SeoHead slot="head" displayName="My learning" route={route} site={Astro.site?.href} body={null} description="Your progress, reviews, and recall on Cortex, saved only in this browser." />
+
+  <header class="me-h" data-pagefind-ignore>
+    <p class="label">My learning · saved in this browser, never uploaded</p>
+    <h1 class="disp2">What to study next</h1>
+    <p class="lede">Reviews come due just before you would forget. Clear what is due, then keep going where you left off.</p>
+  </header>
+
+  <ul class="me-stats" data-me-stats data-total={total} data-pagefind-ignore>
+    <li><span class="label">Completed</span><b data-me-stat="done">0 of {total}</b></li>
+    <li><span class="label">Due now</span><b data-me-stat="due">0</b></li>
+    <li><span class="label">Reviews scheduled</span><b data-me-stat="scheduled">0</b></li>
+    <li><span class="label">Your notes</span><b data-me-stat="notes">0</b></li>
+  </ul>
+
+  <div class="me-grid" data-pagefind-ignore>
+    <div class="me-col">
+      <section class="panel" aria-labelledby="me-due-h">
+        <div class="panel-h">
+          <h2 id="me-due-h">Due for review</h2>
+          <span class="cap" data-me-due-cap>Nothing due</span>
+          <div data-rm-review hidden class="act">
+            <a data-rm-review-start href="#" class="btn pri sm">
+              Start review<span class="sr-only-c">: <span data-rm-review-count>0</span> <span data-rm-review-noun>topics</span></span>
+            </a>
+          </div>
+        </div>
+        <ul class="due-ls" data-me-due-list></ul>
+        <p class="empty" data-me-due-empty>Nothing is due. Pass a lesson's quiz and its first review is scheduled automatically.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="me-up-h">
+        <div class="panel-h">
+          <h2 id="me-up-h">Coming up</h2>
+          <span class="cap" data-me-up-cap>Reviews over the next 14 days</span>
+        </div>
+        <ul class="upc" data-me-upc aria-label="Reviews due per day over the next 14 days"></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="me-recent-h">
+        <div class="panel-h">
+          <h2 id="me-recent-h">Recently completed</h2>
+          <a class="act" href="/notes">Every lesson</a>
+        </div>
+        <ul class="due-ls" data-me-recent></ul>
+        <p class="empty" data-me-recent-empty>No lessons completed yet. Finish a lesson and pass its quiz to see it here.</p>
+      </section>
+    </div>
+
+    <div class="me-col">
+      <section class="panel" aria-labelledby="me-recall-h">
+        <div class="panel-h">
+          <h2 id="me-recall-h">Cumulative recall</h2>
+          <span class="cap">Across everything in a window</span>
+        </div>
+        <div data-recall-card hidden class="recall-card">
+          <p data-recall-lagging-msg hidden role="status" class="lag recall-lagging-msg"></p>
+          <div data-recall-weekly hidden class="rc-row">
+            <div>
+              <b>Weekly recall</b>
+              <span class="sub"><span data-recall-weekly-topics>0 topics</span> · <span data-recall-weekly-est>~0 questions</span></span>
+            </div>
+            <button type="button" data-recall-weekly-start class="btn pri sm">Start weekly recall</button>
+          </div>
+          <div data-recall-monthly hidden class="rc-row">
+            <div>
+              <b>Monthly sweep</b>
+              <span class="sub"><span data-recall-monthly-topics>0 topics</span> · <span data-recall-monthly-est>~0 questions</span></span>
+            </div>
+            <button type="button" data-recall-monthly-start class="btn sm">Start monthly sweep</button>
+          </div>
+        </div>
+        <p class="empty me-recall-empty">
+          Nothing pending. A weekly recall opens once a week of completed lessons has passed, and a monthly sweep every 30 days.
+        </p>
+      </section>
+
+      <section class="panel" aria-labelledby="me-data-h">
+        <div class="panel-h">
+          <h2 id="me-data-h">Your data</h2>
+          <span class="cap" data-me-size>Stored in this browser</span>
+        </div>
+        <div class="data-in">
+          <dl class="data-kv">
+            <div><dt class="label">Lessons</dt><dd data-me-kv="done">0</dd></div>
+            <div><dt class="label">Reviews</dt><dd data-me-kv="reviews">0</dd></div>
+            <div><dt class="label">Notes</dt><dd data-me-kv="notes">0</dd></div>
+          </dl>
+          <div class="data-act">
+            <p>Progress, reviews, recall history, and your notes live only here. Back them up to move to another browser.</p>
+            <div class="row">
+              <button type="button" class="btn sm" data-me-export>
+                <Fragment set:html={icon('<path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M5 19h14"/>')} />Back up
+              </button>
+              <button type="button" class="btn sm" data-me-import>
+                <Fragment set:html={icon('<path d="M12 20V9m0 0-4 4m4-4 4 4"/><path d="M5 5h14"/>')} />Import
+              </button>
+              <button type="button" class="btn sm danger" data-me-reset>Reset</button>
+            </div>
+            <p class="data-status" data-me-data-status role="status" aria-live="polite"></p>
+          </div>
+        </div>
+        <input type="file" accept="application/json,.json" data-me-file hidden />
+      </section>
+    </div>
+  </div>
+
+  <dialog class="v2m" data-me-import-dialog aria-labelledby="me-imp-h">
+    <form method="dialog" class="v2m-in" data-me-import-form>
+      <p class="label">Import a backup</p>
+      <h2 id="me-imp-h" data-me-imp-file>Backup</h2>
+      <p>Check what the file holds before anything changes.</p>
+      <div class="tb-wrap">
+        <table class="tb">
+          <thead><tr><th scope="col"></th><th scope="col" class="rn">In this browser</th><th scope="col" class="rn">In the file</th></tr></thead>
+          <tbody data-me-imp-rows></tbody>
+        </table>
+      </div>
+      <fieldset class="imp-mode">
+        <legend class="label">How to import</legend>
+        <label><input type="radio" name="mode" value="merge" checked /><span><b>Merge</b><small>Keep everything here and add what the file has. Nothing is lost.</small></span></label>
+        <label><input type="radio" name="mode" value="replace" /><span><b>Replace</b><small>Make this browser exactly match the file.</small></span></label>
+      </fieldset>
+      <div class="v2m-f">
+        <button type="submit" value="cancel" class="btn">Cancel</button>
+        <button type="submit" value="import" class="btn pri" data-me-imp-go>Import</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="v2m" data-me-reset-dialog aria-labelledby="me-reset-h">
+    <form method="dialog" class="v2m-in" data-me-reset-form>
+      <p class="label" style="color:var(--c-bad)">Reset</p>
+      <h2 id="me-reset-h">Erase all progress in this browser?</h2>
+      <p>This clears completed lessons, every review schedule, recall history, and your notes. Back up first if you might want them back.</p>
+      <label class="label" for="me-reset-in">Type RESET to confirm</label>
+      <input id="me-reset-in" class="reset-in" autocomplete="off" spellcheck="false" data-me-reset-in />
+      <div class="v2m-f">
+        <button type="submit" value="cancel" class="btn">Cancel</button>
+        <button type="submit" value="reset" class="btn danger" data-me-reset-go disabled>Erase everything</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog data-recall-dialog class="recall-dialog">
+    <div class="recall-shell">
+      <div data-recall-modal class="recall-modal"></div>
+    </div>
+  </dialog>
+
+  <script type="application/json" data-rm-review-labels set:html={JSON.stringify(labels)} />
+  <script type="application/json" data-me-lessons set:html={JSON.stringify(lessons)} />
+  <script type="application/json" data-recall-banks set:html={JSON.stringify(recallBanks)} />
+</Layout>
+
+<script>
+  import '@/components/review-due';
+  import '@/components/recall';
+  import '@/components/me';
+</script>

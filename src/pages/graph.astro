@@ -1,0 +1,96 @@
+---
+/**
+ * Graph of ideas (`/graph`): every lesson as a node, every wikilink between
+ * two lessons as an edge, and every linked-but-unwritten lesson as a hollow
+ * "gap" node, so the shape of the notebook and its holes are visible at once.
+ *
+ * The `./force-graph` island runs a d3-force simulation in the browser:
+ * nodes can be grabbed and dragged (the rest of the graph reacts and settles),
+ * the canvas pans and zooms with mouse, wheel, and pinch, and selecting a
+ * node opens a panel with its numbers, its connections, and a link to it.
+ * Nodes can be coloured by part of the subject, by the reader's memory
+ * (from the local review schedule), or by level. `?focus=<route>` opens the
+ * graph centred on one lesson, which is how a lesson's "In the graph" button
+ * lands here.
+ *
+ * Data comes from `@/lib/graph-data` at build time; nothing is fetched.
+ */
+import { loadSite } from '@/lib/content';
+import { buildGraph } from '@/lib/graph-data';
+import Layout from '@/components/Layout.astro';
+import SeoHead from '@/components/SeoHead.astro';
+export const prerender = true;
+
+const site = await loadSite();
+const graph = buildGraph(site);
+const route = '/graph';
+const lessons = graph.nodes.length;
+const gaps = graph.gaps.length;
+const links = graph.links.length;
+const MEMORY = [
+  ['var(--c-ok)', 'Strong'],
+  ['var(--c-accent)', 'Fading'],
+  ['var(--c-warn)', 'Due'],
+  ['color-mix(in srgb, var(--c-ok) 45%, var(--c-fg-4))', 'Completed, no quiz yet'],
+  ['var(--c-fg-4)', 'Not started'],
+];
+const LEVELS = [
+  ['color-mix(in srgb, var(--c-accent) 35%, var(--c-fg-4))', 'Beginner'],
+  ['color-mix(in srgb, var(--c-accent) 68%, var(--c-fg-4))', 'Intermediate'],
+  ['var(--c-accent)', 'Advanced'],
+];
+---
+
+<Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome="canvas">
+  <SeoHead slot="head" displayName="Graph of ideas" route={route} site={Astro.site?.href} body={null} description={`${lessons} lessons and the ${links} links between them, as an explorable graph.`} />
+
+  <div class="gpage" data-force-graph data-mode="full" data-pagefind-ignore>
+    <svg data-fg-svg class="fg-svg" role="img" aria-label={`Graph of ${lessons} lessons and ${links} links. Drag a node to move it, scroll or pinch to zoom, select a node for details.`}></svg>
+
+    <div class="gp float">
+      <h1>Graph of ideas</h1>
+      <p class="gp-sub">{lessons} lessons · {links} links · {gaps} gaps</p>
+      <label class="sr-only-c" for="fg-q">Find a lesson</label>
+      <input id="fg-q" class="filter" type="search" placeholder="Find a lesson" autocomplete="off" spellcheck="false" data-fg-q />
+      <p class="label">Colour by</p>
+      <div class="seg" role="group" aria-label="Colour nodes by">
+        <button type="button" data-fg-color="phase" aria-pressed="true">Part</button>
+        <button type="button" data-fg-color="memory" aria-pressed="false">Memory</button>
+        <button type="button" data-fg-color="difficulty" aria-pressed="false">Level</button>
+      </div>
+      <ul class="legend" data-fg-legend="phase">
+        {graph.phases.map((p) => <li><span class="dotc" style={`--c:${p.hue}`}></span>{p.name}</li>)}
+        <li><span class="dotc gapc"></span>Not written yet</li>
+      </ul>
+      <ul class="legend" data-fg-legend="memory" hidden>
+        {MEMORY.map(([c, l]) => <li><span class="dotc" style={`--c:${c}`}></span>{l}</li>)}
+      </ul>
+      <ul class="legend" data-fg-legend="difficulty" hidden>
+        {LEVELS.map(([c, l]) => <li><span class="dotc" style={`--c:${c}`}></span>{l}</li>)}
+      </ul>
+      {gaps > 0 && (
+        <label class="gp-ck">
+          <input type="checkbox" data-fg-gaps checked /> Show unwritten lessons <span class="n">{gaps}</span>
+        </label>
+      )}
+    </div>
+
+    <div class="gzoom float" role="group" aria-label="Zoom">
+      <button type="button" class="ib" data-fg-zoom="in" aria-label="Zoom in">+</button>
+      <button type="button" class="ib" data-fg-zoom="out" aria-label="Zoom out">−</button>
+      <button type="button" class="ib" data-fg-zoom="reset" aria-label="Fit the whole graph">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+      </button>
+    </div>
+
+    <p class="gfoot" aria-hidden="true"><span>Drag nodes to rearrange</span><span>Scroll or pinch to zoom</span><span>Drag the background to pan</span></p>
+
+    <aside class="fg-panel" data-fg-panel hidden aria-live="polite"></aside>
+
+    <script type="application/json" data-graph set:html={JSON.stringify(graph)} />
+  </div>
+</Layout>
+
+<script>
+  import '@/components/force-graph';
+</script>

@@ -1,0 +1,79 @@
+---
+/**
+ * Learning log (`/log`): what has been learned, and when, built in public.
+ *
+ * Every lesson with a `created` date, newest first, grouped by month, under
+ * a bar chart of lessons written per month (oldest month on the left). The
+ * data is `@/lib/log-data`, shared with the home page; it reads frontmatter
+ * only, so the log updates itself whenever a dated note is pushed.
+ */
+import { loadSite } from '@/lib/content';
+import { logEntries, logMonths, shortDate } from '@/lib/log-data';
+import Layout from '@/components/Layout.astro';
+import SeoHead from '@/components/SeoHead.astro';
+export const prerender = true;
+
+const site = await loadSite();
+const route = '/log';
+const entries = logEntries(site);
+const months = logMonths(entries);
+const chart = [...months].reverse();
+const max = Math.max(1, ...chart.map((m) => m.entries.length));
+const tracks = new Set(entries.map((e) => e.track)).size;
+const totalMin = entries.reduce((s, e) => s + e.minutes, 0);
+const first = entries[entries.length - 1];
+---
+
+<Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome="app">
+  <SeoHead slot="head" displayName="Learning log" route={route} site={Astro.site?.href} body={null} description={`${entries.length} lessons written in public, month by month.`} />
+
+  <header class="log-h">
+    <p class="label">Built in public{first && ` · since ${first.created.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`}</p>
+    <h1 class="disp2">Learning log</h1>
+    <p class="lede">What has been learned, and when. Each entry is a full lesson you can read now and quiz yourself on.</p>
+  </header>
+
+  <ul class="me-stats">
+    <li><span class="label">Lessons</span><b>{entries.length}</b></li>
+    <li><span class="label">Tracks</span><b>{tracks}</b></li>
+    <li><span class="label">Months</span><b>{months.length}</b></li>
+    <li><span class="label">Reading</span><b>{Math.round(totalMin / 60)} h</b></li>
+  </ul>
+
+  {chart.length > 0 && (
+    <section class="panel" aria-labelledby="log-chart-h" style="padding:18px 18px 14px;margin-bottom:28px">
+      <h2 id="log-chart-h" class="label" style="margin:0">Lessons written per month</h2>
+      <ul class="bars" data-reveal>
+        {chart.map((m, i) => (
+          <li style={`--i:${i}`}>
+            <em>{m.entries.length}</em>
+            <i style={`height:${(m.entries.length / max) * 100}%`}></i>
+            <span>{m.short}</span>
+            <span class="sr-only-c">{m.label}: {m.entries.length} lessons</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  {months.map((m) => (
+    <section class="log-month" aria-labelledby={`log-${m.key}`}>
+      <h2 id={`log-${m.key}`} class="label">
+        <b>{m.label}</b> · {m.entries.length} {m.entries.length === 1 ? 'lesson' : 'lessons'}
+      </h2>
+      <ul class="tl">
+        {m.entries.map((e) => (
+          <li>
+            <a href={e.route}>
+              <span class="d">{shortDate(e.created)}</span>
+              <span class="ti">{e.name}</span>
+              <span class="mn">{e.minutes} min</span>
+              <span class="su"><span class="sw" style="--c:var(--s-ds)"></span>{e.track}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+  {entries.length === 0 && <p class="empty">No dated lessons yet. Add a `created` date to a note's frontmatter to log it.</p>}
+</Layout>

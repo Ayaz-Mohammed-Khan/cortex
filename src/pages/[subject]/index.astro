@@ -1,0 +1,109 @@
+---
+/**
+ * Subject page, Curriculum view (`/<subject>`, e.g. `/data-science`).
+ *
+ * One static page per LIVE subject (`src/data/subjects.ts`). It replaces the
+ * old `/roadmap` page as the entry to a subject: the header and cover, the
+ * reader's progress through the subject (painted by `./subject-progress` from
+ * the local store, with a "Continue" or "Review" link), and the curriculum:
+ * every track in study order, grouped into its parts. A track with lessons
+ * links to its track page and shows the reader's progress through it; a
+ * planned track is shown dashed with no link, so nothing pretends to exist.
+ *
+ * The syllabus is resolved once by `@/lib/roadmap-model` (shared with the
+ * Map view). `prerender = true`.
+ */
+import { loadSite } from '@/lib/content';
+import { buildRoadmapModel } from '@/lib/roadmap-model';
+import { LIVE_SUBJECTS, type Subject } from '@/data/subjects';
+import Layout from '@/components/Layout.astro';
+import SeoHead from '@/components/SeoHead.astro';
+import SubjectHeader from '@/components/SubjectHeader.astro';
+export const prerender = true;
+
+export function getStaticPaths() {
+  return LIVE_SUBJECTS.map((s) => ({ params: { subject: s.slug }, props: { subjectId: s.id } }));
+}
+interface Props {
+  subjectId: string;
+}
+const { subjectId } = Astro.props as Props;
+const subject = LIVE_SUBJECTS.find((s) => s.id === subjectId) as Subject;
+const site = await loadSite();
+const model = await buildRoadmapModel(site, subject.roadmap!);
+const route = `/${subject.slug}`;
+
+const lessons = model.tracks.flatMap((t) => t.lessons);
+const questions = lessons.reduce((s, l) => s + (site.quizzes.get(l.route)?.questions.length ?? 0), 0);
+const first = lessons[0];
+const names = Object.fromEntries(lessons.map((l) => [l.route, l.name]));
+const pad = (n: number) => String(n).padStart(2, '0');
+const arrow = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+---
+
+<Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome="app">
+  <SeoHead
+    slot="head"
+    displayName={subject.name}
+    route={route}
+    site={Astro.site?.href}
+    body={null}
+    description={`${subject.name} on Cortex: ${subject.blurb}`}
+  />
+
+  <SubjectHeader subject={subject} view="curriculum" lessons={lessons.length} tracksTotal={model.tracks.length} questions={questions}>
+    <div class="c-progress" data-subject-progress data-routes={lessons.map((l) => l.route).join('|')} data-pagefind-ignore>
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16" /><path d="m7 15 4-4 3 3 5-6" /></svg>
+      <span data-sp-text><b>Your progress</b> is saved in this browser, never on a server.</span>
+      <span class="meter" aria-hidden="true" data-sp-meter hidden><i data-sp-fill></i></span>
+      {first && (
+        <a class="btn pri" href={first.route} data-sp-next>
+          <span data-sp-next-label>Start: {first.name}</span>
+          <Fragment set:html={arrow} />
+        </a>
+      )}
+    </div>
+    <script type="application/json" data-sp-names set:html={JSON.stringify(names)} />
+  </SubjectHeader>
+
+  <section class="c-struct" aria-label="Curriculum">
+    {model.parts.map((part, pi) => (
+      <div class="part" data-reveal style={`--d:${Math.min(pi, 4) * 0.04}s`}>
+        <p class="label">
+          Part {pi + 1} · <b>{part.name}</b>
+        </p>
+        <div class="tiles">
+          {part.tracks.map((t) =>
+            t.lessons.length > 0 && t.href ? (
+              <a class="tile" href={t.href}>
+                <span class="no">{pad(t.no)}</span>
+                <span class="nm">{t.label}</span>
+                <span class="ar" set:html={arrow} />
+                <span class="ls">
+                  {t.lessons.length} {t.lessons.length === 1 ? 'lesson' : 'lessons'}
+                  {t.difficulty && ` · ${t.difficulty}`}
+                </span>
+                <span class="tile-p" data-routes-progress={t.lessons.map((l) => l.route).join('|')} hidden>
+                  <span class="meter" aria-hidden="true"><i></i></span>
+                  <span class="label" data-rp-text></span>
+                </span>
+              </a>
+            ) : (
+              <div class="tile pl">
+                <span class="no">{pad(t.no)}</span>
+                <span class="nm">{t.label}</span>
+                <span class="ar"></span>
+                <span class="ls">Planned · {t.topics.length} topics</span>
+              </div>
+            ),
+          )}
+        </div>
+      </div>
+    ))}
+  </section>
+</Layout>
+
+<script>
+  import '@/components/subject-progress';
+  import '@/components/progress-marks';
+</script>

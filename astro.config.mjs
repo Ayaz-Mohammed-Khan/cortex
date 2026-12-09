@@ -78,9 +78,14 @@ export default defineConfig({
   // a custom domain.
   site: process.env.SITE_URL || 'https://cortex-5om.pages.dev',
 
-  // The site root `/` is a dedicated landing page (src/pages/index.astro) that
-  // presents the learning roadmap and links into the notes. (Previously `/`
-  // redirected to `/notes`; the landing page now lives at the root instead.)
+  // The site root `/` is the home page (src/pages/index.astro). The old
+  // `/roadmap` page became the Data Science subject page (`/data-science`,
+  // with its detailed view at `/data-science/map`). On Cloudflare Pages the
+  // move is a real 301 from `public/_redirects`; this entry makes `astro
+  // preview` and any other host send old links to the same place.
+  redirects: {
+    '/roadmap': '/data-science',
+  },
 
   // @astrojs/sitemap lists every generated page in `sitemap-index.xml` (Req
   // 10.2). Unpublished Notes are excluded upstream — the ingestion bridge

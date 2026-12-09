@@ -1,102 +1,131 @@
 ---
 /**
- * Application shell (task 15.1; Req 7.1, 8.1, 8.2, 8.6, 9.3, 9.4).
+ * Application shell (task 15.1; Req 7.1, 8.1, 8.2, 8.6, 9.3, 9.4), redesigned.
  *
  * Provides:
- *  - a no-flash inline theme script that sets `data-theme` before paint from
- *    `localStorage` → OS preference → light (Req 8.1, 8.2, 8.6), re-applied
- *    after each View Transition swap;
- *  - Astro View Transitions (`<ClientRouter />`) for fast client-side
- *    navigation with an automatic full-load fallback (Req 9.3, 9.4);
- *  - a persistent ≥2-column layout at ≥1024px (sidebar Navigation_Tree + main
- *    content), collapsing the sidebar into a drawer below 1024px (Req 7.1, 7.2);
- *  - the site header (Section switcher, Search, theme toggle) and the shared
- *    Navigation_Tree, rendered on every page.
+ *  - a no-flash inline head script that sets `data-theme` (dark by default, an
+ *    explicit stored choice wins), the matching favicon and browser theme
+ *    colour, and the `js` class that enables entrance motion, before paint;
+ *    all re-applied after each View Transition swap;
+ *  - Astro View Transitions (`<ClientRouter />`) with prefetch on hover;
+ *  - the global header: the theme-aware Cortex mark, a Subjects menu, Catalog,
+ *    Graph, Learning log, the one Search instance, My learning (with the due
+ *    badge), Suggest a topic, GitHub, and the theme toggle;
+ *  - the shell for three chromes:
+ *      'docs'    course sidebar + reading column + right rail (lessons);
+ *      'app'     course sidebar + wide main column (subject, catalog, tools);
+ *      'landing' full-width main, no sidebar (home, 404);
+ *      'canvas'  course sidebar + a full-bleed main with no footer (graph).
+ *    Below 1024px the sidebar becomes an off-canvas drawer on every chrome, so
+ *    phones always reach the site navigation from the header menu button.
  *
- * Page-specific content goes in the default slot; note pages may fill the
- * `toc` slot with a Table_Of_Contents and the `head` slot with SEO tags.
+ * Exactly ONE `<Search />` is rendered per document, so there is one dialog and
+ * one set of dialog ids; extra compact triggers are bare `[data-search-open]`
+ * buttons driving the same dialog.
  */
 import '@/styles/global.css';
+import '@/styles/cortex/base.css';
+import '@/styles/cortex/pages.css';
+import '@/styles/cortex/content.css';
 import { ClientRouter } from 'astro:transitions';
 import { SITE_PALETTE } from '@/lib/config';
-import type { CategoryNode } from '@/lib/ingest/types';
+import type { CategoryNode, TreeNode } from '@/lib/ingest/types';
 import type { SiteModel } from '@/lib/section';
 import { computeNavState } from '@/lib/nav-state';
-import NavTree from './NavTree.astro';
-import SectionNav from './SectionNav.astro';
+import { SUBJECTS, LIVE_SUBJECTS } from '@/data/subjects';
+import { GITHUB_REPO_URL, SUGGEST_TOPIC_URL } from '@/lib/links';
+import CourseNav from './CourseNav.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import Search from './Search.astro';
+import Logo from './Logo.astro';
 
 interface Props {
   /** The notes Section navigation tree root. */
   tree: CategoryNode;
-  /** Whole-site model, for the Section switcher. */
+  /** Whole-site model (kept for the section contract and future sections). */
   siteModel: SiteModel;
-  /** Absolute route of the current page (active-path + Section highlight). */
+  /** Absolute route of the current page (active-path highlight). */
   currentRoute: string;
   /** Slug of the Section the current page belongs to. */
   sectionSlug: string;
   /** Document language. */
   lang?: string;
-  /**
-   * Which chrome to render around the slot.
-   *
-   *   'docs'    the default: left navigation tree + reading column + TOC rail.
-   *   'landing' the home page. The roadmap IS that page's navigation, so the
-   *             note tree would duplicate it and crowd the graph. The tree,
-   *             its drawer, and the toggle are dropped, and the controls that
-   *             normally live in the sidebar (Search, theme, GitHub) move into
-   *             the header so nothing becomes unreachable.
-   */
-  chrome?: 'docs' | 'landing';
+  /** Which chrome to render around the slot. */
+  chrome?: 'docs' | 'landing' | 'app' | 'canvas';
 }
 
-const {
-  tree,
-  siteModel,
-  currentRoute,
-  sectionSlug,
-  lang = 'en',
-  chrome = 'docs',
-} = Astro.props;
+const { tree, currentRoute, lang = 'en', chrome = 'docs' } = Astro.props;
 
 const navState = computeNavState(tree, currentRoute);
 const notesLanding = '/' + tree.slug;
 const isLanding = chrome === 'landing';
+
+// Counts for the Subjects menu, derived from the published tree.
+const countNotes = (nodes: readonly TreeNode[]): number =>
+  nodes.reduce((s, n) => s + (n.kind === 'note' ? 1 : countNotes(n.children)), 0);
+const categoryNames = new Set(
+  tree.children.filter((c) => c.kind === 'category').map((c) => c.displayName.trim().toLowerCase()),
+);
+const liveSummary = new Map(
+  LIVE_SUBJECTS.map((s) => {
+    const spineList = s.roadmap!.spine;
+    const started = spineList.filter((st) => categoryNames.has((st.match ?? st.label).trim().toLowerCase())).length;
+    return [s.id, `${countNotes(tree.children)} lessons · ${started} of ${spineList.length} tracks`];
+  }),
+);
+const here = (href: string) => (currentRoute === href || currentRoute.startsWith(href + '/') ? 'page' : undefined);
+const year = new Date().getFullYear();
+const ICON = {
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  chev: '<path d="m7 10 5 5 5-5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  home: '<path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z"/>',
+  lib: '<path d="M5 4v16M9.5 4v16"/><path d="m14 5 4.5 14.5"/>',
+  graph: '<circle cx="6" cy="7" r="2.2"/><circle cx="17.5" cy="5.5" r="2.2"/><circle cx="15" cy="17.5" r="2.2"/><path d="M8.1 7.7 13.4 16M8.2 6.6l7.1-.8M16.9 7.6l-1.4 7.7"/>',
+  log: '<path d="M4 4v16h16"/><path d="M8.5 15.5v-3M13 15.5V8M17.5 15.5v-5"/>',
+  me: '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.5v4h-4"/>',
+};
+const icon = (k: keyof typeof ICON) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+const GH =
+  '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.55-1.14-4.55-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.36 9.36 0 0 1 2.5-.34c.85 0 1.71.12 2.5.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2z" clip-rule="evenodd"/></svg>';
 ---
 
 <!doctype html>
-<html lang={lang} data-palette={SITE_PALETTE}>
+<html lang={lang} data-palette={SITE_PALETTE} data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="mask-icon" href="/favicon.svg" color="#7c3aed" />
+    <link rel="icon" href="/favicon-dark.svg" type="image/svg+xml" data-theme-icon />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#7c3aed" />
+    <meta name="theme-color" content="#0b0d14" />
+    <link rel="preload" href="/fonts/overused-grotesk-vf-latin.woff2" as="font" type="font/woff2" crossorigin />
 
-    {/* No-flash theme: set data-theme before first paint, and after each swap. */}
+    {/* No-flash theme + identity: runs before first paint and after each swap. */}
     <script is:inline>
       (() => {
         const KEY = 'theme';
-        const setTheme = () => {
-          // Dark is the default: a first-time visitor (no stored preference)
-          // always gets dark, regardless of their OS setting. A visitor who has
-          // explicitly toggled to light keeps that choice (it is persisted).
+        const COLOR = { dark: '#0b0d14', light: '#f6f5f0' };
+        const apply = () => {
+          // Dark is the default for a first visit; an explicit choice persists.
           let theme = 'dark';
           try {
             const stored = localStorage.getItem(KEY);
-            if (stored === 'light' || stored === 'dark') {
-              theme = stored;
-            }
+            if (stored === 'light' || stored === 'dark') theme = stored;
           } catch (e) {
             theme = 'dark';
           }
-          document.documentElement.dataset.theme = theme;
+          const root = document.documentElement;
+          root.dataset.theme = theme;
+          root.classList.add('js');
+          const icon = document.querySelector('link[rel="icon"][data-theme-icon]');
+          if (icon) icon.setAttribute('href', '/favicon-' + theme + '.svg');
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', COLOR[theme]);
         };
-        setTheme();
-        document.addEventListener('astro:after-swap', setTheme);
+        apply();
+        document.addEventListener('astro:after-swap', apply);
       })();
     </script>
 
@@ -104,480 +133,160 @@ const isLanding = chrome === 'landing';
     <slot name="head" />
   </head>
 
-  <body class="min-h-screen bg-white text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100">
-    {/*
-      Decorative reading-progress bar (Tier 3). Fixed at the very top edge of
-      the viewport, above the sticky header, driven by `./reading-progress`.
-      aria-hidden because it conveys no information beyond the scrollbar itself.
-    */}
+  <body class="cx" data-chrome={chrome}>
     <div data-reading-progress aria-hidden="true"></div>
+    <a href="#main-content" class="skip">Skip to content</a>
 
-    <a
-      href="#main-content"
-      class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:text-accent-800 focus:ring-2 focus:ring-accent-600 dark:focus:bg-gray-900 dark:focus:text-accent-200"
-    >
-      Skip to content
-    </a>
-
-    {/*
-      Full-bleed sticky app bar. Horizontal padding lives on the INNER row and
-      matches the sidebar's inner-content left padding (`lg:pl-6`) so the logo
-      lines up with the navigation labels below it at large widths, while the
-      panels themselves reach the viewport edges. The sticky blur + bottom
-      hairline keep it distinct while scrolling.
-
-      Fumadocs-style layout decision: the Search FIELD, the Section switcher,
-      and the theme toggle now live in the LEFT SIDEBAR (see the <aside> below).
-      At <lg the sidebar is an off-canvas drawer (closed by default), so Search
-      and the theme toggle would be unreachable there — so the header keeps a
-      COMPACT Search icon trigger + a ThemeToggle, shown ONLY below lg
-      (`lg:hidden`). Crucially there is still exactly ONE <Search /> instance in
-      the whole document (rendered in the sidebar), so there is exactly one
-      `[data-search-dialog]` + one set of dialog-scoped IDs — no duplicate-ID or
-      duplicate-<dialog> conflicts (the axe audit and search tests stay green).
-      The header's compact button is just a bare `[data-search-open]` trigger;
-      `search.ts` delegates on the document and happily supports multiple such
-      triggers driving the single dialog. `theme.ts` uses `querySelectorAll`,
-      so multiple `[data-theme-toggle]` controls are also safe.
-    */}
-    <header
-      data-pagefind-ignore
-      class="sticky top-0 z-30 border-b border-gray-200/80 bg-white/85 backdrop-blur-md dark:border-white/10 dark:bg-gray-950/85"
-    >
-      <div class="mx-auto flex h-14 w-full max-w-[1400px] items-center gap-3 px-4 sm:px-6 lg:pl-6 lg:pr-8">
-        {
-          !isLanding && (
-            <button
-              type="button"
-              data-nav-drawer-toggle
-              aria-expanded="false"
-              aria-controls="nav-drawer"
-              aria-label="Toggle navigation"
-              class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 lg:hidden dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-            >
-              <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                <path fill-rule="evenodd" d="M3 5h14a1 1 0 1 1 0 2H3a1 1 0 0 1 0-2zm0 4h14a1 1 0 1 1 0 2H3a1 1 0 1 1 0-2zm0 4h14a1 1 0 1 1 0 2H3a1 1 0 1 1 0-2z" clip-rule="evenodd" />
-              </svg>
-            </button>
-          )
-        }
-
-        {/*
-          The wordmark goes HOME, to the landing page at `/`. The interactive
-          roadmap lives at `/roadmap`; the header exposes it as its own link.
-        */}
-        <a
-          href="/"
-          aria-current={currentRoute === '/' ? 'page' : undefined}
-          class="mr-auto flex shrink-0 items-center gap-2 rounded-md py-1 text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:text-gray-50"
-        >
-          {/*
-            Cortex neural-node badge: a rounded-square violet mark whose white
-            glyph is a tiny "connected nodes" graph (three nodes + linking
-            edges) — a nod to the site's wikilinks/backlinks knowledge web.
-            Drawn in white on the violet badge so it stays legible in both
-            themes and crisp down to 16px. aria-hidden because the wordmark
-            text supplies the accessible name.
-          */}
-          <svg
-            class="h-6 w-6 shrink-0"
-            viewBox="0 0 32 32"
-            fill="none"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <rect width="32" height="32" rx="8" fill="#7c3aed" />
-            <g stroke="#fff" stroke-width="2" stroke-linecap="round">
-              <line x1="10" y1="11" x2="21" y2="9" />
-              <line x1="10" y1="11" x2="13" y2="22" />
-              <line x1="13" y1="22" x2="21" y2="9" />
-            </g>
-            <g fill="#fff">
-              <circle cx="10" cy="11" r="3.2" />
-              <circle cx="21" cy="9" r="3.2" />
-              <circle cx="13" cy="22" r="3.2" />
-            </g>
-          </svg>
-          <span class="text-base font-bold tracking-tight">Cortex</span>
+    <header class="gnav" data-pagefind-ignore>
+      <div class="gn-in">
+        <button
+          type="button"
+          class="ib gn-burger"
+          data-nav-drawer-toggle
+          aria-expanded="false"
+          aria-controls="nav-drawer"
+          aria-label="Open navigation"
+          set:html={`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON.menu}</svg>`}
+        />
+        <a href="/" class="brand" aria-current={currentRoute === '/' ? 'page' : undefined} aria-label="Cortex home">
+          <Logo />
+          <span>cortex</span>
         </a>
 
-        {/*
-          Small-screen-only controls (`lg:hidden`). These reach the ONE Search
-          dialog + theme via the shared delegated islands. At lg+ the sidebar
-          copies take over and these are hidden, so there is never a duplicate
-          on screen at the same breakpoint.
-        */}
-        {
-          isLanding ? (
-            /*
-              Landing chrome. With no sidebar there is nowhere else for these to
-              live, so the header carries the ONE <Search /> instance (field +
-              dialog), the notes entry point, GitHub, and the theme toggle.
-            */
-            <div class="flex shrink-0 items-center gap-2 pl-2">
-              {/*
-                The full Search FIELD needs room for its "Search notes… ⌘K"
-                label; forcing it to ~160px on a phone squashed it against the
-                two icons beside it. So on small screens we show a compact search
-                ICON (the same `[data-search-open]` trigger the docs header uses,
-                driving the one shared dialog), the "Notes" text link collapses
-                to nothing, and GitHub is dropped from the bar entirely — it
-                still lives in the page footer. The full field + text link +
-                GitHub icon return at `sm+` where the width exists.
-              */}
-              <a
-                href="/"
-                aria-current={currentRoute === '/' ? 'page' : undefined}
-                class="hidden rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 sm:inline-flex aria-[current]:text-accent-700 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-gray-50 dark:aria-[current]:text-accent-300"
-              >
-                Home
-              </a>
-              <a
-                href="/roadmap"
-                aria-current={currentRoute === '/roadmap' ? 'page' : undefined}
-                class="hidden rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 sm:inline-flex aria-[current]:text-accent-700 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-gray-50 dark:aria-[current]:text-accent-300"
-              >
-                Roadmap
-              </a>
-              <a
-                href={notesLanding}
-                class="hidden rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 sm:inline-flex dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-gray-50"
-              >
-                Notes
-              </a>
-
-              {/*
-                The single <Search /> (field button + its <dialog>). Rendered
-                FIRST so, on `sm+`, the reading order is field -> GitHub -> theme.
-                CRITICAL: the dialog must NOT sit inside a `display:none`
-                ancestor or `showModal()` silently no-ops. So below `sm` the
-                wrapper collapses to `w-0` (its field button hidden by the scoped
-                rule) rather than being removed — zero visible width, dialog
-                still live for the compact icon to open. `md:w-64` widens it on
-                roomy screens.
-              */}
-              <div class="rm-search-field contents sm:block sm:w-52 md:w-64">
-                <Search />
-              </div>
-
-              <a
-                href="https://github.com/Ayaz-Mohammed-Khan/cortex"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="View this site's source on GitHub"
-                class="hidden h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 sm:inline-flex dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
-              >
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path
-                    fill-rule="evenodd"
-                    d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.55-1.14-4.55-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.36 9.36 0 0 1 2.5-.34c.85 0 1.71.12 2.5.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2z"
-                    clip-rule="evenodd"
-                  />
-                </svg>
-              </a>
-
-              {/*
-                Compact search icon: phones only. Placed right before the theme
-                toggle so the two icons sit together on the right, matching the
-                notes page. The `sm+` field above replaces it at wider widths.
-              */}
-              <button
-                type="button"
-                data-search-open
-                aria-label="Search notes"
-                aria-keyshortcuts="Control+K"
-                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 sm:hidden dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800"
-              >
-                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                  <path
-                    fill-rule="evenodd"
-                    d="M9 3.5a5.5 5.5 0 1 0 3.4 9.82l3.14 3.14a1 1 0 0 0 1.42-1.42l-3.14-3.14A5.5 5.5 0 0 0 9 3.5zM5.5 9a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"
-                    clip-rule="evenodd"
-                  />
-                </svg>
-              </button>
-              <ThemeToggle />
+        <nav class="gn-links" aria-label="Primary">
+          <div class="gn-dd" data-dd>
+            <button type="button" class="gn-a" data-dd-btn aria-haspopup="true" aria-expanded="false" aria-controls="subjects-menu">
+              Subjects<Fragment set:html={icon('chev')} />
+            </button>
+            <div class="gn-menu" id="subjects-menu" role="menu" aria-label="Subjects">
+              {SUBJECTS.map((s) => (
+                <a
+                  role="menuitem"
+                  href={s.status === 'live' ? `/${s.slug}` : '/#subjects'}
+                  class={s.status === 'live' ? undefined : 'planned'}
+                >
+                  <span class="sw" style={`--c: var(--s-${s.id})`}></span>
+                  <span>
+                    <b>{s.name}</b>
+                    <small>{s.status === 'live' ? liveSummary.get(s.id) : 'Planned'}</small>
+                  </span>
+                </a>
+              ))}
             </div>
-          ) : (
-            <div class="flex shrink-0 items-center gap-2 pl-2 lg:hidden">
-              <button
-                type="button"
-                data-search-open
-                aria-label="Search notes"
-                aria-keyshortcuts="Control+K"
-                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800"
-              >
-                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                  <path
-                    fill-rule="evenodd"
-                    d="M9 3.5a5.5 5.5 0 1 0 3.4 9.82l3.14 3.14a1 1 0 0 0 1.42-1.42l-3.14-3.14A5.5 5.5 0 0 0 9 3.5zM5.5 9a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"
-                    clip-rule="evenodd"
-                  />
-                </svg>
-              </button>
-              <ThemeToggle />
-            </div>
-          )
-        }
+          </div>
+          <a class="gn-a" href={notesLanding} aria-current={currentRoute === notesLanding ? 'page' : undefined}>Catalog</a>
+          <a class="gn-a opt" href="/graph" aria-current={here('/graph')}>Graph</a>
+          <a class="gn-a opt" href="/log" aria-current={here('/log')}>Learning log</a>
+        </nav>
+
+        <div class="gn-r">
+          <Search />
+          <button
+            type="button"
+            class="ib srch-icon"
+            data-search-open
+            aria-label="Search lessons"
+            aria-keyshortcuts="Control+K"
+            set:html={icon('search')}
+          />
+          <a class="gn-a hide-sm" href="/me" aria-current={here('/me')}>
+            My learning<span class="badge-n" data-due-badge hidden>0</span>
+          </a>
+          <a class="btn hide-sm suggest" href={SUGGEST_TOPIC_URL} target="_blank" rel="noopener noreferrer">
+            <Fragment set:html={icon('plus')} />Suggest a topic
+          </a>
+          <a class="ib hide-sm" href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" aria-label="Cortex on GitHub" set:html={GH} />
+          <ThemeToggle />
+        </div>
       </div>
     </header>
 
-    {/*
-      Body: a full-width, edge-anchored shell. NO horizontal padding lives on
-      this shell — each region owns its own internal padding instead. That lets
-      the left Navigation panel's tinted background + right hairline run FLUSH to
-      the viewport's left edge (a continuous rail from the header border down),
-      and the right TOC panel's left hairline run flush to the right edge, while
-      the reading column keeps a comfortable centered measure with its own
-      padding. `min-w-0` on the flex children lets wide code/tables/math scroll
-      internally instead of forcing horizontal page scroll.
-    */}
-    <div class="mx-auto flex w-full max-w-[1400px]">
-      {!isLanding && (
-      <Fragment>
-      {/*
-        Sidebar: a persistent, sticky panel at >=1024px, collapsing to an
-        off-canvas drawer below. Its tinted background + right hairline reach the
-        viewport's LEFT edge. It is now a Fumadocs-style vertical flex COLUMN:
-
-          ┌──────────────────────────────┐
-          │ header  → Search field        │  (fixed, doesn't scroll)
-          │           Section switcher     │
-          ├──────────────────────────────┤
-          │ nav     → NavTree (flex-1,     │  (the only scrolling region)
-          │           overflow-y-auto)     │
-          ├──────────────────────────────┤
-          │ footer  → GitHub · ThemeToggle │  (pinned to the bottom)
-          └──────────────────────────────┘
-
-        The panel itself no longer scrolls (`overflow-hidden`); only the middle
-        `.app-scroll` NavTree region does, so the search field + footer stay put
-        like Fumadocs. Internal left padding (`lg:pl-6`, matching the header
-        logo) insets the content; each region keeps a `pr-3`/gutter so the thin
-        scrollbar clears the tree labels.
-      */}
+    <div class="shell" data-chrome={chrome}>
       <aside
         id="nav-drawer"
         data-nav-drawer
         aria-hidden="true"
-        aria-label="Notes navigation"
-        class="nav-surface fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col overflow-hidden border-r border-gray-200 transition-transform duration-200 lg:sticky lg:top-14 lg:z-auto lg:h-[calc(100vh-3.5rem)] lg:w-64 lg:shrink-0 lg:translate-x-0 dark:border-white/10"
+        aria-label="Site navigation"
+        class="side -translate-x-full"
+        data-pagefind-ignore
       >
-        {/*
-          Header block: a way back to the roadmap, then the Search field and the
-          Section switcher. The roadmap link is first because it is the overview
-          of the whole syllabus: without it, a reader who lands on a note
-          deep-linked from elsewhere has no route to the map except the wordmark
-          (which now goes to the marketing landing page at `/`).
-        */}
-        <div class="flex flex-col gap-2 px-4 pb-3 pt-4 lg:px-5">
-          <a
-            href="/"
-            class="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-gray-50"
-          >
-            <svg
-              class="h-4 w-4 shrink-0 opacity-70"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path d="M10.7 2.3a1 1 0 0 0-1.4 0l-7 7A1 1 0 0 0 3 11h1v6a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-4h2v4a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-6h1a1 1 0 0 0 .7-1.7l-7-7z" />
-            </svg>
-            Home
-          </a>
-          <a
-            href="/roadmap"
-            class="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-gray-50"
-          >
-            {/*
-              Route/map icon (branching path with nodes): signals the learning
-              roadmap. Replaces the old house glyph, which now reads as "home"
-              and belongs on the Home link above.
-            */}
-            <svg
-              class="h-4 w-4 shrink-0 opacity-70"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <circle cx="6" cy="19" r="2" />
-              <circle cx="6" cy="5" r="2" />
-              <circle cx="18" cy="12" r="2" />
-              <path d="M6 7v4a4 4 0 0 0 4 4h6" />
-              <path d="M6 17v-2" />
-            </svg>
-            Roadmap
-          </a>
-          <Search />
-          <SectionNav siteModel={siteModel} currentSectionSlug={sectionSlug} />
-        </div>
-
-        {/* Scroll region: the navigation tree. */}
-        <nav
-          aria-label="Notes navigation tree"
-          class="app-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-4 lg:pl-5 lg:pr-3"
-        >
-          <NavTree
-            nodes={tree.children}
-            navState={navState}
-            currentRoute={currentRoute}
-            label={tree.displayName}
-          />
-        </nav>
-
-        {/* Footer: pinned to the bottom — GitHub link + theme toggle. */}
-        <div
-          class="flex items-center justify-between border-t border-gray-200 px-4 py-3 lg:px-5 dark:border-white/10"
-        >
-          <a
-            href="https://github.com/Ayaz-Mohammed-Khan/cortex"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="View this site's source on GitHub"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
-          >
-            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path
-                fill-rule="evenodd"
-                d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.55-1.14-4.55-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.36 9.36 0 0 1 2.5-.34c.85 0 1.71.12 2.5.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2z"
-                clip-rule="evenodd"></path>
-            </svg>
-          </a>
-          <ThemeToggle />
+        <div class="side-in">
+          <nav class="side-global" aria-label="Site">
+            <a href="/" aria-current={currentRoute === '/' ? 'page' : undefined}><Fragment set:html={icon('home')} />Home</a>
+            {LIVE_SUBJECTS.map((s) => (
+              <a href={`/${s.slug}`} aria-current={here(`/${s.slug}`)}>
+                <span class="sw" style={`--c: var(--s-${s.id}); margin: 0 4px`}></span>{s.name}
+              </a>
+            ))}
+            <a href={notesLanding} aria-current={currentRoute === notesLanding ? 'page' : undefined}><Fragment set:html={icon('lib')} />Catalog</a>
+            <a href="/graph" aria-current={here('/graph')}><Fragment set:html={icon('graph')} />Graph</a>
+            <a href="/log" aria-current={here('/log')}><Fragment set:html={icon('log')} />Learning log</a>
+            <a href="/me" aria-current={here('/me')}><Fragment set:html={icon('me')} />My learning<span class="badge-n" data-due-badge hidden style="margin-left:auto">0</span></a>
+            <a href={SUGGEST_TOPIC_URL} target="_blank" rel="noopener noreferrer"><Fragment set:html={icon('plus')} />Suggest a topic</a>
+          </nav>
+          {!isLanding && <CourseNav tree={tree} navState={navState} currentRoute={currentRoute} />}
         </div>
       </aside>
+      <div data-nav-backdrop aria-hidden="true" class="scrim hidden"></div>
 
-      {/* Backdrop for the mobile drawer. */}
-      <div
-        data-nav-backdrop
-        aria-hidden="true"
-        class="fixed inset-0 z-30 hidden bg-black/40 lg:hidden"
-      >
-      </div>
-      </Fragment>
-      )}
-
-      {/*
-        Center: the reading column, centered and capped, with its own padding.
-        A flex COLUMN with a min-height of the viewport (minus the 3.5rem sticky
-        header) so that on short pages the footer's `mt-auto` pushes it to the
-        bottom of the screen, while on long pages it simply follows the content.
-      */}
-      <main
-        id="main-content"
-        class="flex min-h-[calc(100vh-3.5rem)] min-w-0 flex-1 flex-col px-4 pt-8 sm:px-6 lg:px-10"
-      >
-        {/*
-          Constrain the reading column on large screens so prose lines don't
-          stretch edge-to-edge on big monitors. Wide tables / math / code inside
-          `.note-body` keep their own horizontal overflow scrolling, so they
-          still use the full column width.
-        */}
-        {/*
-          Prose wants a narrow measure; the roadmap graph wants room. The landing
-          page gets the full shell width, since it has neither a sidebar nor a
-          TOC rail competing for it.
-        */}
-        <div class={isLanding ? 'w-full' : 'mx-auto w-full max-w-3xl xl:max-w-4xl'}>
+      <main id="main-content" class="main">
+        <div class={chrome === 'docs' ? 'w-docs' : chrome === 'app' ? 'w-app' : chrome === 'canvas' ? 'w-canvas' : 'w-land'}>
           <slot />
         </div>
 
-        {/*
-          Page footer. `mt-auto` pins it to the bottom of the viewport on short
-          pages and leaves normal spacing on long ones. Its divider line is
-          aligned with the SIDEBAR footer's divider: the sidebar footer row is
-          `border-t` + `py-3` around an `h-9` control (0.75 + 2.25 + 0.75 =
-          3.75rem tall, flush to the viewport bottom). This footer mirrors that
-          exactly — a `border-t` row `h-[3.75rem]` (`py-3`, items centered) with
-          NO bottom padding on `<main>` — so both hairlines land at the same
-          height across the page. It keeps the content's centered, width-capped
-          measure so it stays aligned and never overflows. `data-pagefind-ignore`
-          keeps its boilerplate out of the search index. The GitHub link is
-          intentionally omitted — it already lives in the sidebar footer.
-        */}
-        <footer
-          data-pagefind-ignore
-          class="mt-auto border-t border-gray-200 dark:border-white/10"
-        >
-          <div
-            class:list={[
-              'flex h-[3.75rem] items-center text-sm text-gray-500 dark:text-gray-400',
-              isLanding ? 'w-full justify-between' : 'mx-auto w-full max-w-3xl xl:max-w-4xl',
-            ]}
-          >
-            <p>&copy; {new Date().getFullYear()} Cortex. A personal notes project.</p>
-            {/*
-              GitHub lives in the SIDEBAR footer on docs pages, but the landing
-              page has no sidebar, so its footer carries the link instead. This
-              is the one place it is reachable on a phone (the landing header
-              drops the GitHub icon below `sm` for space).
-            */}
-            {isLanding && (
-              <a
-                href="https://github.com/Ayaz-Mohammed-Khan/cortex"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="View this site's source on GitHub"
-                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
-              >
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path
-                    fill-rule="evenodd"
-                    d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.55-1.14-4.55-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.36 9.36 0 0 1 2.5-.34c.85 0 1.71.12 2.5.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2z"
-                    clip-rule="evenodd"
-                  />
-                </svg>
-              </a>
-            )}
-          </div>
-        </footer>
+        {chrome === 'canvas' ? null : isLanding ? (
+          <footer class="foot-land" data-pagefind-ignore>
+            <div class="fl-in">
+              <div class="big" aria-hidden="true">cortex</div>
+              <div class="cols">
+                <span>Write Markdown. The site does the rest.</span>
+                <a href={notesLanding}>Catalog</a>
+                <a href="/log">Learning log</a>
+                <a href={SUGGEST_TOPIC_URL} target="_blank" rel="noopener noreferrer">Suggest a topic</a>
+                <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+                <span>© {year} Cortex · notes under the MIT License</span>
+              </div>
+            </div>
+          </footer>
+        ) : (
+          <footer class="foot" data-pagefind-ignore>
+            <div class:list={['foot-in', chrome === 'app' && 'wide']}>
+              <span>© {year} Cortex · Write Markdown. The site does the rest.</span>
+              <nav aria-label="Footer">
+                <a href={SUGGEST_TOPIC_URL} target="_blank" rel="noopener noreferrer">Suggest a topic</a>
+                <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+              </nav>
+            </div>
+          </footer>
+        )}
       </main>
 
-      {/*
-        Right column: Table_Of_Contents on note pages (empty otherwise). Its
-        left hairline runs flush to the viewport's RIGHT edge; `pr-6` reserves a
-        comfortable gutter between the panel edge and its content, and the inner
-        scroll container adds `pr-3` so the custom scrollbar clears the text.
-      */}
-      {
-        !isLanding && (
-          <aside
-            data-pagefind-ignore
-            class="hidden w-64 shrink-0 border-l border-gray-200 py-8 pl-6 pr-6 xl:block dark:border-white/10"
-          >
-            <div class="app-scroll sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto pr-3">
-              <slot name="toc" />
-            </div>
-          </aside>
-        )
-      }
+      {chrome === 'docs' && (
+        <aside class="rail" data-pagefind-ignore aria-label="On this page">
+          <div class="rail-in">
+            <slot name="toc" />
+            <slot name="rail" />
+          </div>
+        </aside>
+      )}
     </div>
 
-    {/*
-      Back-to-top button (Phase 1). Hidden until the reader scrolls past ~1.5
-      screens, then fades in bottom-right; the `./back-to-top` island toggles
-      `.is-visible` and owns the scroll logic. Rendered once per page, outside
-      the layout grid so it floats over everything.
-    */}
     <button
       type="button"
       data-back-to-top
       aria-label="Back to top"
-      class="back-to-top focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900"
+      class="back-to-top"
       hidden
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 19V5" /><path d="M5 12l7-7 7 7" />
-      </svg>
-    </button>
+      set:html={'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>'}
+    />
 
     <script>
       import './reading-progress';
       import './back-to-top';
+      import './nav-drawer';
+      import './subjects-menu';
+      import './due-badge';
+      import './reveal';
       // Dev-only spaced-repetition test panel; tree-shaken out of production.
       import './review-dev';
     </script>

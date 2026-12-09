@@ -93,6 +93,58 @@
  * Themes
  * ============================================================================= */
 
+/* Ink (default since the redesign): an indigo-violet accent tuned for the ink
+   navy dark theme and the paper light theme, with warm neutrals for text and
+   cool ink for dark surfaces. Single-accent: the secondary follows the accent.
+   `:root[data-palette]` (0,2,0) outranks the violet block's bare `:root`
+   (0,1,0) below, which would otherwise win on source order. */
+:root[data-palette="ink"] {
+  --accent-50: #f3f1ff;
+  --accent-100: #e8e5ff;
+  --accent-200: #d4cffe;
+  --accent-300: #b9b0fd;
+  --accent-400: #9a8ffb;
+  --accent-500: #7d6ff5;
+  --accent-600: #6450e8;
+  --accent-700: #5340cc;
+  --accent-800: #4433a3;
+  --accent-900: #362a7d;
+  --accent-950: #211a4d;
+
+  --secondary-50: var(--accent-50);
+  --secondary-100: var(--accent-100);
+  --secondary-200: var(--accent-200);
+  --secondary-300: var(--accent-300);
+  --secondary-400: var(--accent-400);
+  --secondary-500: var(--accent-500);
+  --secondary-600: var(--accent-600);
+  --secondary-700: var(--accent-700);
+  --secondary-800: var(--accent-800);
+  --secondary-900: var(--accent-900);
+  --secondary-950: var(--accent-950);
+
+  --gray-50: #f6f5f0;
+  --gray-100: #ecebe4;
+  --gray-200: #dedcd3;
+  --gray-300: #c9c6bc;
+  --gray-400: #9c9a93;
+  --gray-500: #7d7c77;
+  --gray-600: #5c5b57;
+  --gray-700: #43423f;
+  --gray-800: #1f2330;
+  --gray-900: #11141d;
+  --gray-950: #0b0d14;
+
+  --success-light: #2f8f60;
+  --success-dark: #5fbf8f;
+  --warning-light: #a96a12;
+  --warning-dark: #e0a65a;
+  --error-light: #bb3a44;
+  --error-dark: #e2727a;
+  --info-light: #2f6fd6;
+  --info-dark: #7ea6f6;
+}
+
 /* Violet (default) — a refined violet accent, with teal roadmap strands.
    `:root` carries it too, so the site is themed even without a data-palette. */
 :root,

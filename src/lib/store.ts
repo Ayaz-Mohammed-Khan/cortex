@@ -492,19 +492,73 @@ export function exportJSON(): string {
 }
 
 /**
- * Replace the store from a JSON string (as produced by {@link exportJSON}).
- * The input is migrated like any stored value, so a partial or older export
- * still imports cleanly. Returns `true` on success, `false` if the text could
- * not be parsed (the current store is left untouched on failure).
+ * Parse a backup without touching the store, so the caller can preview what
+ * it holds before importing. The text is migrated like any stored value, so
+ * a partial or older export still reads. Returns `null` when the text is not
+ * JSON, or is JSON but not an object (an array or a number is not a backup).
  */
-export function importJSON(json: string): boolean {
+export function parseBackup(json: string): StoreDoc | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
   } catch {
-    return false;
+    return null;
   }
-  save(migrate(parsed));
+  return isObject(parsed) ? migrate(parsed) : null;
+}
+
+/**
+ * Combine a backup with the current document, keeping the most informative
+ * value of each slice so a merge never loses progress from either side:
+ *
+ *   progress          union of completed routes;
+ *   completedAt       the EARLIER first-completion time per route;
+ *   review            per route, the item reviewed most recently (its
+ *                     schedule reflects the latest evidence of memory);
+ *   scratchpad        the current note wins; the backup fills empty ones;
+ *   attempts          the current device's in-progress attempts only (a
+ *                     timed attempt belongs to the device that started it);
+ *   recallWeeklyDone  union of finished weekly cycles;
+ *   recallMonthlyDone the later monthly sweep.
+ */
+export function mergeDocs(current: StoreDoc, incoming: StoreDoc): StoreDoc {
+  const review: Record<string, ReviewItem> = { ...incoming.review };
+  for (const [route, item] of Object.entries(current.review)) {
+    const other = review[route];
+    if (!other || item.lastReviewed >= other.lastReviewed) review[route] = item;
+  }
+  const completedAt: Record<string, number> = { ...incoming.completedAt };
+  for (const [route, at] of Object.entries(current.completedAt)) {
+    const other = completedAt[route];
+    completedAt[route] = other === undefined ? at : Math.min(at, other);
+  }
+  const scratchpad: Record<string, string> = { ...incoming.scratchpad };
+  for (const [route, text] of Object.entries(current.scratchpad)) {
+    if (text.trim() !== '') scratchpad[route] = text;
+  }
+  return {
+    version: SCHEMA_VERSION,
+    progress: [...new Set([...current.progress, ...incoming.progress])],
+    scratchpad,
+    review,
+    attempts: { ...current.attempts },
+    completedAt,
+    recallWeeklyDone: [...new Set([...current.recallWeeklyDone, ...incoming.recallWeeklyDone])],
+    recallMonthlyDone: Math.max(current.recallMonthlyDone, incoming.recallMonthlyDone),
+  };
+}
+
+/**
+ * Load a backup (as produced by {@link exportJSON}) into the store.
+ *
+ * `'replace'` (the default) makes the store exactly the backup; `'merge'`
+ * combines the two with {@link mergeDocs}. Returns `true` on success, `false`
+ * if the text is not a backup (the current store is left untouched).
+ */
+export function importJSON(json: string, mode: 'replace' | 'merge' = 'replace'): boolean {
+  const incoming = parseBackup(json);
+  if (!incoming) return false;
+  save(mode === 'merge' ? mergeDocs(load(), incoming) : incoming);
   return true;
 }
 

@@ -4,7 +4,7 @@
  * Lives in `src/data/` rather than inside the landing page so the same
  * declaration can feed both consumers:
  *
- *   - `src/pages/roadmap.astro`    draws the graph and resolves the links.
+ *   - `src/lib/roadmap-model.ts`  resolves the links for the subject page and map.
  *   - `scripts/audit-syllabus.ts`  reports mapping coverage and gaps.
  *
  * A standalone script cannot reach into an Astro component's frontmatter, so

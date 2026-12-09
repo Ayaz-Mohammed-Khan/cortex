@@ -1,0 +1,34 @@
+---
+/**
+ * "Connections": the lesson's neighbourhood as a small live graph in the rail.
+ *
+ * Shows the lesson, the lessons it links with, and their neighbours, plus any
+ * unwritten lessons it links to (hollow nodes). The `./force-graph` island runs
+ * the same physics as the full `/graph` page, so nodes can be grabbed and
+ * dragged; a click opens a neighbour. A plain link opens the full graph.
+ */
+import type { GraphData } from '@/lib/graph-data';
+
+interface Props {
+  data: GraphData;
+  current: string;
+}
+const { data, current } = Astro.props;
+const linked = data.nodes.length > 1 || data.gaps.length > 0;
+---
+
+{linked && (
+  <section class="lg-box" aria-label="Connections" data-pagefind-ignore>
+    <p class="label lg-h">
+      Connections <a href={`/graph?focus=${encodeURIComponent(current)}`}>Open graph</a>
+    </p>
+    <div class="lg-wrap" data-force-graph data-mode="mini" data-current={current}>
+      <svg data-fg-svg class="fg-svg" role="img" aria-label="Lessons connected to this one. Drag a node to move it, select one to open it."></svg>
+      <script type="application/json" data-graph set:html={JSON.stringify(data)} />
+    </div>
+  </section>
+)}
+
+<script>
+  import './force-graph';
+</script>
