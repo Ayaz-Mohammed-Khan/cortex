@@ -8,8 +8,9 @@
  *
  *   [data-lesson-status data-route]   "Completed · next review in 6 days",
  *                                     "Marked as known · first review
- *                                     tomorrow", "Quiz due today", or
- *                                     "Not completed yet"
+ *                                     tomorrow" (then "next review" once a
+ *                                     quiz has been tried), "Quiz due today",
+ *                                     or "Not completed yet"
  *   [data-read-dots] / [data-read-count]
  *                                     reading position, as in the design: one
  *                                     dot per main section, lit as the reader
@@ -47,9 +48,12 @@ function sync(): void {
       label = done ? 'Completed · quiz due today' : 'Quiz due today';
       state = 'due';
     } else if (done && isKnown(route)) {
-      // Completed through "I know this": no quiz was taken yet, and its first
-      // review (scheduled by markKnown) is the check.
-      label = item ? `Marked as known · first review ${relDays(item.due - now)}` : 'Marked as known';
+      // Completed through "I know this". Until a quiz is taken, the review
+      // markKnown scheduled is the lesson's first (never reviewed, so
+      // `lastReviewed` is 0); a failed attempt since then keeps the lesson
+      // known and reschedules it, so the wording turns to "next review".
+      const which = item?.lastReviewed === 0 ? 'first' : 'next';
+      label = item ? `Marked as known · ${which} review ${relDays(item.due - now)}` : 'Marked as known';
       state = 'done';
     } else if (done) {
       label = item ? `Completed · next review ${relDays(item.due - now)}` : 'Completed';

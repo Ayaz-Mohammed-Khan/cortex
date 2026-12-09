@@ -70,15 +70,16 @@ your recall all stay in sync automatically.
   the nav.
 - 🔁 **Flashcards mode.** The same banks, framed for pure recall: flip to the
   worked answer and the reasoning, then grade yourself.
-- 🧠 **Spaced-repetition reviews.** Passing a topic enrols it on a schedule that
-  stretches as you keep getting it right and snaps back when you slip, surfacing
-  each topic right before you'd forget it.
+- 🧠 **Spaced-repetition reviews.** Passing a topic (or marking it known) enrols
+  it on a schedule that stretches as you keep getting it right and snaps back
+  when you slip, surfacing each topic right before you'd forget it.
 - 📚 **Cumulative recall.** Weekly and monthly sessions interleave everything
   you've covered across notes, not one topic at a time.
 - 📈 **Progress tracking** across the map, the tracks, and the notes, with a
   reading position that resumes where you left off.
 - ⏭️ **"I know this".** Already familiar with a lesson? Mark it known and it
-  counts as complete without the quiz (undo any time; passing the quiz later
+  counts as complete without the quiz. Its first review comes due the next
+  day, so the quiz still checks the claim (undo any time; passing the quiz
   makes it an ordinary completion).
 - 📌 **Pins.** Bookmark the lessons you keep coming back to; they sit at the top
   of search and on My learning.
