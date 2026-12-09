@@ -290,7 +290,7 @@ a.cv-open:hover .i {
   border-color: var(--c-line-2);
   background: transparent;
 }
-.cv-card.sug p {
+.cv-card.sug p:not(.label) {
   margin: 0 0 12px;
   font: 400 15.5px/1.55 var(--f-read);
   color: var(--c-fg-2);
