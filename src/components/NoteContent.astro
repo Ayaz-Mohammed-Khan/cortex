@@ -150,9 +150,9 @@ const graphHref = `/graph?focus=${encodeURIComponent(route)}`;
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="m8.4 12.3 2.4 2.4 4.8-5.2"></path></svg>
         I know this
       </button>
-      <button type="button" class="btn sm pin-btn" data-pin-toggle data-route={route} aria-pressed="false">
+      <button type="button" class="btn sm pin-btn" data-pin-toggle data-route={route} data-pinned="false">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 5 3.5 3.5v1.5h-11v-1.5L10 9z"></path><path d="M12 14v6"></path></svg>
-        Pin
+        <span data-pin-label>Pin</span><span class="sr-only-c" data-pin-hint> this lesson</span>
       </button>
       <a class="btn sm" href={graphHref}>
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="2.2"></circle><circle cx="17.5" cy="5.5" r="2.2"></circle><circle cx="15" cy="17.5" r="2.2"></circle><path d="M8.1 7.7 13.4 16M8.2 6.6l7.1-.8M16.9 7.6l-1.4 7.7"></path></svg>

@@ -7,7 +7,8 @@
  * section reached (`sectionsRead`).
  *
  *   [data-lesson-status data-route]   "Completed · next review in 6 days",
- *                                     "Marked as known", "Review due now", or
+ *                                     "Marked as known · first review
+ *                                     tomorrow", "Quiz due today", or
  *                                     "Not completed yet"
  *   [data-read-dots] / [data-read-count]
  *                                     reading position, as in the design: one
@@ -46,8 +47,9 @@ function sync(): void {
       label = done ? 'Completed · quiz due today' : 'Quiz due today';
       state = 'due';
     } else if (done && isKnown(route)) {
-      // Completed through "I know this": no quiz was taken, no review is set.
-      label = 'Marked as known';
+      // Completed through "I know this": no quiz was taken yet, and its first
+      // review (scheduled by markKnown) is the check.
+      label = item ? `Marked as known · first review ${relDays(item.due - now)}` : 'Marked as known';
       state = 'done';
     } else if (done) {
       label = item ? `Completed · next review ${relDays(item.due - now)}` : 'Completed';

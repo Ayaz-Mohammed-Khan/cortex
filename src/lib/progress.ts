@@ -15,7 +15,8 @@
  * store; state never leaves the browser.
  */
 
-import { load, update, onStoreChange } from './store';
+import { load, update, onStoreChange, type ReviewItem } from './store';
+import { newItem, schedule } from './review';
 
 /** Normalize a route so trailing-slash / casing differences never split a key. */
 function normalizeRoute(route: string): string {
@@ -89,40 +90,68 @@ export function toggleDone(route: string): boolean {
 /*
  * "Mark as known": the reader already knows a lesson and skips it. The route
  * joins `progress` like any completion (so maps, meters, and the next-lesson
- * pick treat it as done) and is also listed in `known`, which only changes the
- * wording ("Marked as known") and makes the choice undoable. No review is
- * scheduled: reviews follow a passed quiz.
+ * pick treat it as done) and is also listed in `known`, which changes the
+ * wording ("Marked as known") and makes the choice undoable.
+ *
+ * It also enters spaced repetition, as if the quiz had been passed once: the
+ * first review is due a day later, so the reader's claim gets checked and the
+ * knowledge kept like any other lesson's. The item is stamped as never
+ * reviewed (`lastReviewed: 0`), which is how undoing "known" tells it apart
+ * from a real attempt: undo removes an untouched item and keeps one a quiz
+ * has since updated. A lesson that already has a review item (a failed
+ * attempt, say) keeps it as it is.
  */
+
+/** The review item "I know this" schedules: one passing rep, never actually reviewed. */
+function knownReview(now: number): ReviewItem {
+  return { ...schedule(newItem(now), 'good', now), lastReviewed: 0 };
+}
 
 /** Did the reader mark this route as already known? */
 export function isKnown(route: string): boolean {
   return (load().known ?? []).includes(normalizeRoute(route));
 }
 
-/** Mark a route as already known: complete it without the quiz (idempotent). */
+/**
+ * Mark a route as already known: complete it without the quiz and schedule
+ * its first review (idempotent).
+ */
 export function markKnown(route: string): void {
   const key = normalizeRoute(route);
   update((doc) => {
     const known = doc.known ?? [];
     if (doc.progress.includes(key)) return doc; // already complete: nothing to skip
+    const now = Date.now();
     return {
       ...doc,
       progress: [...doc.progress, key],
-      completedAt: { ...doc.completedAt, [key]: Date.now() },
+      completedAt: { ...doc.completedAt, [key]: now },
       known: known.includes(key) ? known : [...known, key],
+      review: doc.review[key] ? doc.review : { ...doc.review, [key]: knownReview(now) },
     };
   });
 }
 
-/** Undo "Mark as known": the route is no longer complete (idempotent). */
+/**
+ * Undo "Mark as known": the route is no longer complete, and the review that
+ * marking it scheduled goes too, unless a quiz has updated it since
+ * (idempotent).
+ */
 export function unmarkKnown(route: string): void {
   const key = normalizeRoute(route);
   update((doc) => {
     if (!(doc.known ?? []).includes(key)) return doc;
+    const item = doc.review[key];
+    let review = doc.review;
+    if (item && item.lastReviewed === 0) {
+      review = { ...doc.review };
+      delete review[key];
+    }
     return {
       ...doc,
       progress: doc.progress.filter((r) => r !== key),
       known: (doc.known ?? []).filter((r) => r !== key),
+      review,
     };
   });
 }

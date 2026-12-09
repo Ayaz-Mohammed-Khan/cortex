@@ -15,10 +15,16 @@
  *                                   there is nothing left to skip.
  *   [data-pin-toggle data-route]    "Pin": a private bookmark (`togglePin`),
  *                                   listed under "Pinned" in search and on My
- *                                   learning.
+ *                                   learning. Its label says the state: "Pin"
+ *                                   until pressed, then "Pinned".
  *
- * The labels never change with the state (the ARIA toggle-button rule); the
- * pressed look and the lesson status line ("Marked as known") carry it. The
+ * "I know this" keeps one label and carries its state in `aria-pressed` (the
+ * ARIA toggle-button rule), with the lesson status line ("Marked as known")
+ * saying it in words. The pin button changes its label instead, as the owner
+ * asked, so it is a plain button rather than an `aria-pressed` toggle (a
+ * toggle whose label also flips reads as "Pinned, pressed"). Its accessible
+ * name says what a press does next: "Pin this lesson", or "Pinned, select to
+ * unpin"; both contain the visible label. `data-pinned` drives the look. The
  * subject map's side panel builds the same known button with
  * {@link knownButtonHtml}, and the delegated listener here serves it too.
  *
@@ -52,7 +58,12 @@ export function syncLessonActions(root: ParentNode = document): void {
     b.hidden = isDone(route) && !known;
   });
   root.querySelectorAll<HTMLButtonElement>('[data-pin-toggle]').forEach((b) => {
-    b.setAttribute('aria-pressed', String(isPinned(b.dataset.route ?? '')));
+    const pinned = isPinned(b.dataset.route ?? '');
+    b.dataset.pinned = String(pinned);
+    const label = b.querySelector('[data-pin-label]');
+    const hint = b.querySelector('[data-pin-hint]');
+    if (label) label.textContent = pinned ? 'Pinned' : 'Pin';
+    if (hint) hint.textContent = pinned ? ', select to unpin' : ' this lesson';
   });
 }
 

@@ -286,9 +286,9 @@ body.cx {
   width: 15px;
   height: 15px;
 }
-/* Toggles painted by lesson-actions.ts. The label never changes; the pressed
-   look carries the state: a filled green check for "I know this", a filled
-   accent pin for "Pin". */
+/* Buttons painted by lesson-actions.ts: "I know this" keeps its label and
+   shows a filled green check when pressed; the pin button's label turns to
+   "Pinned" and its pin fills in the accent. */
 .known-btn[aria-pressed='true'] {
   color: var(--c-fg);
   border-color: color-mix(in srgb, var(--c-ok) 60%, var(--c-line-2));
@@ -302,12 +302,12 @@ body.cx {
   stroke: var(--c-surface);
   stroke-width: 2;
 }
-.pin-btn[aria-pressed='true'] {
+.pin-btn[data-pinned='true'] {
   color: var(--c-accent-fg);
   border-color: color-mix(in srgb, var(--c-accent) 70%, var(--c-line-2));
   background: var(--c-accent-bg);
 }
-.pin-btn[aria-pressed='true'] .i path:first-child {
+.pin-btn[data-pinned='true'] .i path:first-child {
   fill: currentColor;
 }
 .ib {
