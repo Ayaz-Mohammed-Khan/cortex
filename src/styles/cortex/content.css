@@ -803,6 +803,14 @@
   border-color: var(--c-line);
   background: transparent;
 }
+/* The runnable cell's quiet labels ("Python", "Shift+Enter to run") sit on the
+   code surface, which in the light theme is darker than the page: there the
+   label tones measured 4.4:1 and 4.1:1, so they take a step toward the text
+   colour (5.3:1). The dark theme's labels already clear 4.5:1 and keep theirs. */
+[data-theme='light'] .cx .note-body .rc-hint,
+[data-theme='light'] .cx .note-body .code-block.rc-cell .code-block__lang.rc-adopted-lang {
+  color: color-mix(in srgb, var(--c-fg-3) 85%, var(--c-fg));
+}
 .cx .note-body .rc-run {
   background: var(--c-btn-bg);
   color: var(--c-btn-fg);
