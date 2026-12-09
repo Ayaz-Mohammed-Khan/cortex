@@ -847,6 +847,15 @@
 .lg-wrap .fg-n:hover .fg-l {
   fill: var(--c-fg);
 }
+/* A label with no clear spot (force-graph.ts placeMiniLabels) waits for its
+   node to be hovered or focused; the node keeps its name as its label. */
+.lg-wrap .fg-l.off {
+  opacity: 0;
+}
+.lg-wrap .fg-n:hover .fg-l.off,
+.lg-wrap .fg-n:focus-visible .fg-l.off {
+  opacity: 1;
+}
 
 /* ---------- Force graph (rail and /graph) ---------- */
 .fg-svg {

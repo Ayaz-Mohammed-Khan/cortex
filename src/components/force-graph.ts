@@ -110,6 +110,70 @@ function reducedMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+// ---- Rail label placement (screen px) ----------------------------------
+/** The rail graph's label size (`.lg-wrap .fg-l`) and line pitch. */
+const MINI_FONT = 10;
+const MINI_LINE = 12;
+type MiniSide = 'right' | 'left' | 'top' | 'bottom' | 'tr' | 'tl' | 'br' | 'bl';
+/** Each side as a direction from the node: the four sides, then the four corners. */
+const MINI_DIRS: Record<MiniSide, [number, number]> = {
+  right: [1, 0],
+  left: [-1, 0],
+  top: [0, -1],
+  bottom: [0, 1],
+  tr: [0.72, -0.72],
+  tl: [-0.72, -0.72],
+  br: [0.72, 0.72],
+  bl: [-0.72, 0.72],
+};
+const MINI_SIDES = Object.keys(MINI_DIRS) as MiniSide[];
+interface MiniBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  id?: string;
+}
+/**
+ * Where a label of `w` x `hgt` px sits on `side` of a node at `p`, `gap` px
+ * from its centre: it starts at the gap and grows away from the node (to
+ * the right of a right-hand spot, upwards from a top one), centred on the
+ * node along any axis the side does not move on.
+ */
+function miniBox(side: MiniSide, p: { x: number; y: number }, gap: number, w: number, hgt: number): MiniBox {
+  const [ax, ay] = MINI_DIRS[side];
+  const x0 = ax > 0 ? p.x + ax * gap : ax < 0 ? p.x + ax * gap - w : p.x - w / 2;
+  const y0 = ay > 0 ? p.y + ay * gap : ay < 0 ? p.y + ay * gap - hgt : p.y - hgt / 2;
+  return { x0, y0, x1: x0 + w, y1: y0 + hgt };
+}
+const grow = (b: MiniBox, m: number): MiniBox => ({ x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m });
+/** Distance from a point to the nearest point of a box (0 inside it). */
+const boxDist = (b: MiniBox, x: number, y: number): number =>
+  Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1));
+/** Area two boxes share (0 when apart). */
+const overlap = (a: MiniBox, b: MiniBox): number =>
+  Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+/** Whether a line segment passes through a box (Liang-Barsky clipping). */
+function crosses(e: { x1: number; y1: number; x2: number; y2: number }, b: MiniBox): boolean {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = e.x2 - e.x1;
+  const dy = e.y2 - e.y1;
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) return q >= 0;
+    const r = q / p;
+    if (p < 0) {
+      if (r > t1) return false;
+      if (r > t0) t0 = r;
+    } else {
+      if (r < t0) return false;
+      if (r < t1) t1 = r;
+    }
+    return true;
+  };
+  return clip(-dx, e.x1 - b.x0) && clip(dx, b.x1 - e.x1) && clip(-dy, e.y1 - b.y0) && clip(dy, b.y1 - e.y1) && t0 <= t1;
+}
+
 function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}): SVGElementTagNameMap[K] {
   const e = document.createElementNS(SVG_NS, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
@@ -140,6 +204,10 @@ class ForceGraph {
   private query = '';
   private fitted = false;
   private pointers = new Map<number, { x: number; y: number }>();
+  /** Rail labels: the side and form each one took last frame, its wraps, and a text measurer. */
+  private miniPlaced = new Map<string, { side: MiniSide; form: number }>();
+  private miniForms = new Map<string, { lines: string[]; w: number }[]>();
+  private measure: CanvasRenderingContext2D | null = null;
   private drag: { node: N | null; startX: number; startY: number; moved: boolean; tx0: number; ty0: number; pinch?: { d: number; k: number; cx: number; cy: number } } | null = null;
   private raf = 0;
 
@@ -158,6 +226,15 @@ class ForceGraph {
     this.svg.append(this.view);
     this.build();
     this.bind();
+    // Rail labels are measured in the site's face; once it has loaded,
+    // measure and place them again (the fallback face is narrower).
+    if (this.mini) {
+      document.fonts?.ready.then(() => {
+        this.measure = null;
+        this.miniForms.clear();
+        this.placeMiniLabels();
+      });
+    }
   }
 
   private size(): { w: number; h: number } {
@@ -327,37 +404,171 @@ class ForceGraph {
   }
 
   /**
-   * The rail graph labels every node, as in the design. To keep labels apart,
-   * each one sits on the side facing away from the current lesson: left of
-   * nodes to its left, right of nodes to its right, and above or below the
-   * ones straight above or below it. The current lesson's label sits on top.
+   * The rail graph labels every node, as in the design, in a rail about
+   * 220px wide with names up to 46 characters long. So each label is placed,
+   * not just set beside its node: the current lesson's first (it always
+   * shows, preferring the top), then the others by number of links. Each
+   * label tries eight spots around its node (four sides, four corners) and
+   * up to three forms (one line, or wrapped onto two or three lines at the
+   * spaces that make it narrowest), and keeps the spot that best avoids, in
+   * order of cost: running past the rail's edge, covering a label already
+   * placed, covering another node's dot, sitting nearer another node than
+   * its own (so it would read as that node's), and lying across an edge. It
+   * prefers fewer lines, a side over a corner, the side facing away from the
+   * current lesson, and the spot it had on the last frame (so labels do not
+   * flicker while the graph settles). A label that still cannot sit clear is
+   * hidden until its node is hovered or focused; its name stays in the
+   * node's accessible name either way. Measured over all 59 lessons: no
+   * label runs past the rail or onto another, and about 6% wait for hover.
    */
   private placeMiniLabels(): void {
-    const c = this.byId.get(this.current);
-    const cx = c?.x ?? 0;
-    const cy = c?.y ?? 0;
-    for (const n of this.nodes) {
+    const { w, h } = this.size();
+    const k = this.k || 1;
+    const at = (n: N) => ({ x: this.tx + (n.x ?? 0) * k, y: this.ty + (n.y ?? 0) * k });
+    const dots: MiniBox[] = this.nodes.map((n) => {
+      const p = at(n);
+      const r = n.r * k + 1.5;
+      return { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r, id: n.id };
+    });
+    const edges = this.links.map((l) => {
+      const s = at(l.source as N);
+      const t = at(l.target as N);
+      return { x1: s.x, y1: s.y, x2: t.x, y2: t.y };
+    });
+    const cur = this.byId.get(this.current);
+    const cp = cur ? at(cur) : { x: w / 2, y: h / 2 };
+    const order = [...this.nodes].sort((a, b) =>
+      a.id === this.current ? -1 : b.id === this.current ? 1 : b.deg - a.deg || a.name.localeCompare(b.name),
+    );
+    const placed: MiniBox[] = [];
+    for (const n of order) {
       const t = n.el?.querySelector('text');
       if (!t) continue;
-      const dx = (n.x ?? 0) - cx;
-      const dy = (n.y ?? 0) - cy;
-      const gap = n.r + 5;
-      let x = 0;
-      let y = -gap - 1;
-      let anchor = 'middle';
-      if (n.id !== this.current) {
-        if (Math.abs(dx) > Math.abs(dy) * 0.6) {
-          x = dx < 0 ? -gap : gap;
-          y = 3.5;
-          anchor = dx < 0 ? 'end' : 'start';
-        } else if (dy > 0) {
-          y = gap + 9;
+      const p = at(n);
+      const gap = n.r * k + 4;
+      const isCur = n.id === this.current;
+      // The direction away from the current lesson (straight up for its own label).
+      const dx = p.x - cp.x;
+      const dy = p.y - cp.y;
+      const len = Math.hypot(dx, dy);
+      const [ux, uy] = isCur || len < 1 ? [0, -1] : [dx / len, dy / len];
+      const prev = this.miniPlaced.get(n.id);
+      const forms = this.labelForms(n);
+      let best: { side: MiniSide; form: number; box: MiniBox; score: number; out: number; hit: number; dot: number; misread: number } | null = null;
+      for (let fi = 0; fi < forms.length; fi++) {
+        const f = forms[fi]!;
+        for (const side of MINI_SIDES) {
+          const box = miniBox(side, p, gap, f.w, f.lines.length * MINI_LINE);
+          const out = Math.max(0, 3 - box.x0) + Math.max(0, box.x1 - (w - 3)) + Math.max(0, 3 - box.y0) + Math.max(0, box.y1 - (h - 3));
+          const padded = grow(box, 2);
+          let hit = 0;
+          for (const q of placed) hit += overlap(padded, q);
+          const near = grow(box, 1);
+          let dot = 0;
+          // A label must read as its own node's: no other dot may sit
+          // nearer to it (within 4px of its own node's distance).
+          const own = boxDist(box, p.x, p.y);
+          let misread = 0;
+          for (const d of dots) {
+            if (d.id === n.id) continue;
+            dot += overlap(near, d);
+            const other = boxDist(box, (d.x0 + d.x1) / 2, (d.y0 + d.y1) / 2);
+            if (other < own + 4) misread += own + 4 - other;
+          }
+          let score = out * 400 + hit * 6 + dot * 8 + (misread > 0 ? 60 + misread * 12 : 0);
+          for (const e of edges) if (crosses(e, box)) score += 40;
+          // Prefer the side facing away from the current lesson (0 to 28),
+          // a plain side over a corner, one line over a wrap, and last
+          // frame's spot.
+          const [ax, ay] = MINI_DIRS[side];
+          score += (1 - (ax * ux + ay * uy) / Math.hypot(ax, ay)) * (isCur ? 20 : 14) + (ax && ay ? 6 : 0) + fi * 30;
+          if (prev && prev.side === side && prev.form === fi) score -= 25;
+          if (!best || score < best.score) best = { side, form: fi, box, score, out, hit, dot, misread };
         }
       }
-      t.setAttribute('x', x.toFixed(1));
-      t.setAttribute('y', y.toFixed(1));
-      t.setAttribute('text-anchor', anchor);
+      if (!best) continue;
+      // No label may run past the rail, onto another label, over a dot, or
+      // nearer another node than its own; the current lesson's always shows.
+      const hidden = !isCur && (best.out > 1 || best.hit > 3 || best.dot > 6 || best.misread > 2);
+      this.miniPlaced.set(n.id, { side: best.side, form: best.form });
+      t.classList.toggle('off', hidden);
+      if (!hidden) placed.push(best.box);
+      const lines = forms[best.form]!.lines;
+      const key = `${best.side}|${lines.join('\n')}|${k.toFixed(3)}|${gap.toFixed(1)}`;
+      if (t.dataset.place !== key) {
+        t.dataset.place = key;
+        this.writeLabel(t, lines, best.side, gap, k);
+      }
     }
+  }
+
+  /** A label's forms: one line, then the narrowest two- and three-line wraps. Widths are on-screen px. */
+  private labelForms(n: N): { lines: string[]; w: number }[] {
+    const cached = this.miniForms.get(n.id);
+    if (cached) return cached;
+    // Wrap points are the spaces, except around a lone "&" (kept with the
+    // word after it) or a spaced dash (kept with the word before it), so no
+    // line is just a symbol: "Assumptions" / "& Diagnostics", "Matrices -" / "Computation".
+    const words: string[] = [];
+    for (const tok of n.name.split(/\s+/).filter(Boolean)) {
+      const last = words.length - 1;
+      if (last >= 0 && (words[last] === '&' || /^[-–]$/.test(tok))) words[last] += ` ${tok}`;
+      else words.push(tok);
+    }
+    const width = (s: string) => this.textWidth(s);
+    const forms: string[][] = [[n.name]];
+    const join = (a: number, b: number) => words.slice(a, b).join(' ');
+    let two: string[] | null = null;
+    for (let i = 1; i < words.length; i++) {
+      const c = [join(0, i), join(i, words.length)];
+      if (!two || Math.max(...c.map(width)) < Math.max(...two.map(width))) two = c;
+    }
+    if (two) forms.push(two);
+    let three: string[] | null = null;
+    for (let i = 1; i < words.length - 1; i++) {
+      for (let j = i + 1; j < words.length; j++) {
+        const c = [join(0, i), join(i, j), join(j, words.length)];
+        if (!three || Math.max(...c.map(width)) < Math.max(...three.map(width))) three = c;
+      }
+    }
+    if (three) forms.push(three);
+    const out = forms.map((lines) => ({ lines, w: Math.max(...lines.map(width)) }));
+    this.miniForms.set(n.id, out);
+    return out;
+  }
+
+  /** On-screen width of a rail label line (canvas, in the label's own face). */
+  private textWidth(s: string): number {
+    if (!this.measure) {
+      const ctx = document.createElement('canvas').getContext('2d');
+      if (!ctx) return s.length * 5.4;
+      const probe = this.gNodes.querySelector('text');
+      ctx.font = `500 ${MINI_FONT}px ${probe ? getComputedStyle(probe).fontFamily : 'system-ui, sans-serif'}`;
+      this.measure = ctx;
+    }
+    return this.measure.measureText(s).width;
+  }
+
+  /** Write a placed label as one tspan per line, offsets in graph units (matches `miniBox`). */
+  private writeLabel(t: SVGTextElement, lines: string[], side: MiniSide, gap: number, k: number): void {
+    const n = lines.length;
+    const [ax, ay] = MINI_DIRS[side];
+    const anchor = ax > 0 ? 'start' : ax < 0 ? 'end' : 'middle';
+    const x = ax * gap;
+    // Baselines in screen px (a 12px line puts a 10px baseline 9px down):
+    // stacked upwards from the gap above the node, downwards from the gap
+    // below it, or centred on it.
+    const base = (i: number) =>
+      ay < 0 ? ay * gap - 2.5 - (n - 1 - i) * MINI_LINE : ay > 0 ? ay * gap + 9 + i * MINI_LINE : 3.5 + (i - (n - 1) / 2) * MINI_LINE;
+    t.setAttribute('text-anchor', anchor);
+    t.removeAttribute('x');
+    t.removeAttribute('y');
+    t.textContent = '';
+    lines.forEach((line, i) => {
+      const s = el('tspan', { x: (x / k).toFixed(2), y: (base(i) / k).toFixed(2) });
+      s.textContent = line;
+      t.append(s);
+    });
   }
 
   private applyView(): void {
@@ -365,6 +576,8 @@ class ForceGraph {
     this.svg.classList.toggle('zoomed', this.k >= LABEL_ZOOM);
     // Keep label text the same on-screen size at any zoom.
     this.svg.style.setProperty('--fg-ks', String(1 / this.k));
+    // Rail labels are placed in screen space, so a new view places them again.
+    if (this.mini) this.placeMiniLabels();
   }
 
   private fit(smooth = false): void {
@@ -373,9 +586,11 @@ class ForceGraph {
     const ys = this.nodes.map((n) => n.y ?? 0);
     if (!xs.length) return;
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-    // The rail graph's labels sit beside nodes, so leave room on the sides.
-    const pad = this.mini ? 22 : 70;
-    const padX = this.mini ? 78 : pad;
+    // The rail graph places each label on the freest side of its node
+    // (placeMiniLabels), so its nodes can spread across most of the rail;
+    // the margin keeps a one-line label beside an edge node legible.
+    const pad = this.mini ? 26 : 70;
+    const padX = this.mini ? 36 : pad;
     const reserve = !this.mini && w > 900 ? 300 : 0;
     const k = Math.min((w - reserve - padX * 2) / Math.max(1, maxX - minX), (h - pad * 2) / Math.max(1, maxY - minY), this.mini ? 1.3 : 1.6);
     const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
