@@ -1,0 +1,329 @@
+/*
+ * Cortex schematic figures (box, table, and flow diagrams).
+ *
+ * Rendered by ./render.mjs in Chrome and saved as PNG next to the lessons,
+ * like the matplotlib figures from ../generate_diagrams.py. HTML is the better
+ * tool for these: text wraps and boxes grow to fit it, tables are real
+ * tables, and spacing comes from one set of rules instead of hand-placed
+ * coordinates, so labels cannot spill or collide. Same faces as the site
+ * (its own web fonts) and the same palette as the plots.
+ *
+ * The look: light tints of the palette with an ink outline-colour border and
+ * ink text, so every label clears WCAG AA on its box; colour carries meaning
+ * (blue the subject, orange the contrast, green good, red bad), never text.
+ */
+@font-face {
+  font-family: 'Overused Grotesk';
+  src: url('../../public/fonts/overused-grotesk-vf-latin.woff2') format('woff2');
+  font-weight: 300 900;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('../../public/fonts/jetbrains-mono-wght-latin.woff2') format('woff2');
+  font-weight: 100 800;
+}
+
+:root {
+  --ink: #1f2330;
+  --ink-2: #4a4d57;
+  --ink-3: #62656f;
+  --rule: #e4e2da;
+  --line: #9a9ca5;
+  --blue: #3e63dd;
+  --orange: #e0782f;
+  --green: #2e9e6e;
+  --red: #d64550;
+  --purple: #6e56cf;
+  --grey: #8b8d98;
+  /* text-safe shades: at least 4.5:1 on white and on the tints below */
+  --blue-t: #2c4cc0;
+  --orange-t: #9c4a15;
+  --green-t: #1d6e4b;
+  --red-t: #ad2f3a;
+  --purple-t: #5440b0;
+  --grey-t: #575a64;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: #fff;
+}
+#fig {
+  padding: 26px 30px 28px;
+  background: #fff;
+  color: var(--ink);
+  font: 400 15px/1.4 'Overused Grotesk', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+#fig h1 {
+  margin: 0 0 22px;
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  text-align: center;
+}
+#fig h2 {
+  margin: 0 0 14px;
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+#fig .sub {
+  margin: -14px 0 22px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 14px;
+}
+.mono,
+code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.88em;
+  font-weight: 500;
+}
+.note {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 13.5px;
+}
+.lede {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+/* ---- tinted boxes (a colour class sets --c and --t; grey without one) ---- */
+.blue { --c: var(--blue); --t: var(--blue-t); }
+.orange { --c: var(--orange); --t: var(--orange-t); }
+.green { --c: var(--green); --t: var(--green-t); }
+.red { --c: var(--red); --t: var(--red-t); }
+.purple { --c: var(--purple); --t: var(--purple-t); }
+.grey { --c: var(--grey); --t: var(--grey-t); }
+.box {
+  border: 1.5px solid color-mix(in srgb, var(--c, var(--grey)) 60%, white);
+  background: color-mix(in srgb, var(--c, var(--grey)) 11%, white);
+  border-radius: 10px;
+  padding: 11px 14px;
+}
+.box.quiet {
+  border-style: dashed;
+  background: #fff;
+  color: var(--ink-3);
+}
+.tag {
+  display: block;
+  margin-bottom: 2px;
+  font: 600 12px/1.2 'JetBrains Mono', ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  color: var(--t, var(--grey-t));
+}
+.t {
+  color: var(--t);
+}
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  vertical-align: -1px;
+  margin-right: 7px;
+  border: 1.5px solid color-mix(in srgb, var(--c) 60%, white);
+  background: color-mix(in srgb, var(--c) 11%, white);
+}
+
+/* ---- arrows: a line that stretches plus a fixed head ---- */
+.arr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--line);
+}
+.arr i {
+  display: block;
+  background: currentColor;
+  border-radius: 2px;
+}
+.arr svg {
+  flex: none;
+  fill: currentColor;
+}
+.arr.right,
+.arr.left {
+  min-width: 40px;
+  padding: 0 4px;
+}
+.arr.right i,
+.arr.left i {
+  flex: 1;
+  height: 2px;
+}
+.arr.left {
+  flex-direction: row-reverse;
+}
+.arr.right svg,
+.arr.left svg {
+  width: 9px;
+  height: 12px;
+}
+.arr.down {
+  flex-direction: column;
+  min-height: 34px;
+  padding: 4px 0;
+}
+.arr.down i {
+  flex: 1;
+  width: 2px;
+}
+.arr.down svg,
+.arr.up svg {
+  width: 12px;
+  height: 9px;
+}
+.arr.up {
+  flex-direction: column-reverse;
+  min-height: 34px;
+  padding: 4px 0;
+}
+.arr.up i {
+  flex: 1;
+  width: 2px;
+}
+.arr.red {
+  color: var(--red);
+}
+.arr.green {
+  color: var(--green);
+}
+.arr.blue {
+  color: var(--blue);
+}
+
+/* ---- shapes drawn by an inner SVG (decision diamonds); the checks treat
+   `.shape` as a box, and arrows attach to its bounding box, whose side
+   midpoints are the diamond's four points ---- */
+.shape {
+  position: relative;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.shape > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.shape > svg polygon {
+  fill: color-mix(in srgb, var(--c, var(--grey)) 11%, white);
+  stroke: color-mix(in srgb, var(--c, var(--grey)) 60%, white);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.shape > span {
+  position: relative;
+  line-height: 1.3;
+}
+.dia {
+  width: 200px;
+  height: 96px;
+  font-size: 14.5px;
+  font-weight: 550;
+}
+
+/* ---- labels on computed connectors (../wires.js) ---- */
+.wl {
+  position: absolute;
+  z-index: 2;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #fff;
+  font: 500 12.5px/1.45 'Overused Grotesk', system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+/* ---- equal cells: arrays, strings, masks ---- */
+.cells {
+  display: flex;
+  gap: 6px;
+}
+.cell {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  height: 42px;
+  padding: 0 8px;
+  border: 1.5px solid color-mix(in srgb, var(--c, var(--grey)) 60%, white);
+  background: color-mix(in srgb, var(--c, var(--grey)) 11%, white);
+  border-radius: 7px;
+  font: 500 15px 'JetBrains Mono', ui-monospace, monospace;
+  color: var(--ink);
+}
+.cell.quiet {
+  border-style: dashed;
+  background: #fff;
+  color: var(--ink-3);
+}
+.cell.strong {
+  border-width: 2px;
+  border-color: var(--c);
+}
+.idx {
+  font: 500 12px 'JetBrains Mono', ui-monospace, monospace;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+/* ---- tables ---- */
+table.grid {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+table.grid th,
+table.grid td {
+  padding: 8px 14px;
+  text-align: center;
+  border-bottom: 1px solid var(--rule);
+}
+table.grid thead th {
+  font-weight: 650;
+  border-bottom: 1.5px solid var(--line);
+}
+table.grid td.c,
+table.grid th.c {
+  background: color-mix(in srgb, var(--c) 11%, white);
+}
+table.grid .nan {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+/* ---- code snippets ---- */
+.code {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #f7f7f4;
+  font: 500 13px/1.6 'JetBrains Mono', ui-monospace, monospace;
+  color: var(--ink);
+  white-space: pre;
+  text-align: left;
+}
+.code .k {
+  color: var(--purple-t);
+}
+.code .hl {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--red) 16%, white);
+}
+.cell .sp {
+  font: 500 11.5px 'Overused Grotesk', system-ui, sans-serif;
+  color: var(--ink-3);
+}

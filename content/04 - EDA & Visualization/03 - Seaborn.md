@@ -589,11 +589,12 @@ import seaborn as sns
 exams = cortex_data("exam_scores")
 order = ["A", "B", "C", "D"]
 fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.8), sharey=True)
-sns.boxplot(data=exams, x="school", y="math", hue="prep_course", order=order, ax=axes[0])
+sns.boxplot(data=exams, x="school", y="math", hue="prep_course", order=order, ax=axes[0], legend=False)
 sns.violinplot(
     data=exams, x="school", y="math", hue="prep_course", order=order,
     split=True, inner="quart", ax=axes[1],
 )
+sns.move_legend(axes[1], "upper left", bbox_to_anchor=(1, 1))
 axes[0].set_title("boxplot")
 axes[1].set_title("violinplot, split by hue")
 plt.tight_layout()
@@ -603,6 +604,8 @@ plt.show()
 ![Left: box plots of math score for four schools, with two boxes per school for students with and without test prep. Right: violin plots of the same data with the two groups as left and right halves](./ASSETS/sb_box_violin.png)
 
 *Static snapshot of the cell above, drawn locally with seaborn 0.13.2.*
+
+Both panels use the same colors, so one legend is enough: `legend=False` drops the box plot's copy, and `sns.move_legend` moves the other outside the axes, where it hides no whisker or violin tail.
 
 | | Box plot | Violin plot |
 | :--- | :--- | :--- |
