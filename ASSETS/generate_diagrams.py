@@ -188,30 +188,126 @@ _FALLBACK = os.path.join(os.path.dirname(__file__), "distributions")
 for _folder in set(IMAGE_FOLDERS.values()):
     os.makedirs(_folder, exist_ok=True)
 
-# consistent, clean palette
+# ------------------------------------------------------------ Cortex figure style
+# One design system for every figure, matching the site: the site's UI face
+# (Overused Grotesk) and code face (JetBrains Mono), a palette tuned to the
+# site's ink accent, warm-grey rules, and no pure black anywhere. The fonts are
+# static instances of the site's own web fonts (ASSETS/fonts, OFL licensed), so
+# figures look the same on any machine that runs this script. Glyphs those
+# Latin subsets lack (Greek, math symbols) fall back to DejaVu Sans per glyph.
+from cycler import cycler
+from matplotlib import font_manager
+from matplotlib.colors import to_rgba
+from matplotlib.lines import Line2D
+from matplotlib.text import Text
+
+_FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+if os.path.isdir(_FONT_DIR):
+    for _f in sorted(os.listdir(_FONT_DIR)):
+        if _f.endswith(".ttf"):
+            font_manager.fontManager.addfont(os.path.join(_FONT_DIR, _f))
+
+# Semantic palette (names kept so every figure below reads the same):
+# BLUE is the primary series, ORANGE the contrast, GREEN good or accepted,
+# RED bad or rejected, PURPLE the Cortex accent, GREY context.
 BLUE, ORANGE, GREEN, RED, PURPLE, GREY = (
-    "#4C72B0", "#DD8452", "#55A868", "#C44E52", "#8172B3", "#8C8C8C",
+    "#3E63DD", "#E0782F", "#2E9E6E", "#D64550", "#6E56CF", "#8B8D98",
 )
+INK = "#1F2330"      # text and outlines, instead of black
+INK_2 = "#4A4D57"    # axis labels and tick labels
+RULE = "#E4E2DA"     # grid lines
+FRAME = "#BDBBB3"    # remaining spines
+# Monospace as an explicit list, so glyphs the JetBrains Mono subset lacks
+# (such as the open-box space marker) fall back per glyph instead of tofu.
+MONO = ["JetBrains Mono", "DejaVu Sans Mono"]
 
 plt.rcParams.update({
-    "figure.dpi": 150,
-    "savefig.dpi": 150,
+    "figure.dpi": 200,
+    "savefig.dpi": 200,
+    "font.family": ["Overused Grotesk", "DejaVu Sans"],
+    "font.monospace": ["JetBrains Mono", "DejaVu Sans Mono"],
+    "mathtext.fontset": "dejavusans",
     "font.size": 11,
+    "text.color": INK,
     "axes.titlesize": 13,
-    "axes.titleweight": "bold",
+    "axes.titleweight": "semibold",
+    "axes.titlepad": 10,
+    "axes.labelsize": 11,
+    "axes.labelcolor": INK_2,
+    "axes.edgecolor": FRAME,
+    "axes.linewidth": 0.9,
     "axes.spines.top": False,
     "axes.spines.right": False,
     "axes.grid": True,
-    "grid.alpha": 0.25,
+    "axes.axisbelow": True,
+    "grid.color": RULE,
+    "grid.alpha": 1.0,
+    "grid.linewidth": 0.8,
+    "xtick.color": FRAME,
+    "ytick.color": FRAME,
+    "xtick.labelcolor": INK_2,
+    "ytick.labelcolor": INK_2,
+    "xtick.labelsize": 10,
+    "ytick.labelsize": 10,
+    "xtick.major.size": 3,
+    "ytick.major.size": 3,
+    # A quiet frame, so a legend never sits on top of a line it crosses.
+    "legend.frameon": True,
+    "legend.framealpha": 0.94,
+    "legend.facecolor": "white",
+    "legend.edgecolor": RULE,
+    "legend.fancybox": True,
+    "legend.fontsize": 10,
+    "lines.linewidth": 2.0,
+    "lines.solid_capstyle": "round",
+    "patch.edgecolor": INK,
+    "axes.prop_cycle": cycler(color=[BLUE, ORANGE, GREEN, RED, PURPLE, GREY]),
     "figure.facecolor": "white",
     "axes.facecolor": "white",
+    "savefig.pad_inches": 0.12,
 })
+
+
+def _is_black(c):
+    r, g, b, a = to_rgba(c)
+    return a > 0 and max(r, g, b) < 0.06
+
+
+def _polish(fig):
+    """Soften what the figures draw in pure black: outlines and text become ink,
+    and heavy black outlines on filled shapes get a lighter stroke."""
+    ink = to_rgba(INK)
+    for obj in fig.findobj(lambda o: isinstance(o, (Text, Line2D)) or hasattr(o, "get_edgecolor")):
+        if isinstance(obj, Text):
+            if _is_black(obj.get_color()):
+                obj.set_color(INK)
+            continue
+        if isinstance(obj, Line2D):
+            if _is_black(obj.get_color()):
+                obj.set_color(INK)
+            if _is_black(obj.get_markeredgecolor()):
+                obj.set_markeredgecolor(INK)
+            continue
+        try:
+            ec = obj.get_edgecolor()
+        except Exception:
+            continue
+        colors = ec if getattr(ec, "ndim", 1) == 2 else [ec]
+        if len(colors) and all(len(c) == 4 and _is_black(c) for c in colors):
+            alpha = to_rgba(colors[0])[3]
+            obj.set_edgecolor((*ink[:3], alpha * 0.85))
+            if hasattr(obj, "get_linewidth"):
+                lw = obj.get_linewidth()
+                lw = lw[0] if hasattr(lw, "__len__") and len(lw) else lw
+                if isinstance(lw, (int, float)) and lw > 1.0:
+                    obj.set_linewidth(max(1.0, lw * 0.8))
 
 
 def save(fig, name):
     folder = IMAGE_FOLDERS.get(name, _FALLBACK)
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, name)
+    _polish(fig)
     fig.savefig(path, bbox_inches="tight", facecolor="white")
     plt.close(fig)
     print("saved", path)
@@ -1234,7 +1330,7 @@ def _pybox(ax, x, y, w, h, text, fc, tc="white", fs=10, alpha=0.92, mono=False):
         boxstyle="round,pad=0.02,rounding_size=0.10",
         facecolor=fc, edgecolor="black", alpha=alpha, lw=1.2))
     ax.text(x, y, text, ha="center", va="center", fontsize=fs, color=tc,
-            family="monospace" if mono else None)
+            family=MONO if mono else None)
 
 
 def _pyarrow(ax, x1, y1, x2, y2, color="black", style="-|>", lw=1.8, rad=None):
@@ -1315,7 +1411,7 @@ def variable_reference_model():
         ax.set_xlim(0, 10)
         ax.set_ylim(0, 9)
         ax.axis("off")
-        ax.set_title(code, fontsize=12, family="monospace")
+        ax.set_title(code, fontsize=12, family=MONO)
 
         # the name label
         _pybox(ax, 1.8, 4.8, 2.2, 0.9, "a", PURPLE, fs=13)
@@ -1356,7 +1452,7 @@ def type_conversion_new_object():
     ax.axis("off")
 
     ax.text(6, 6.5, "result = int(fnum) + 10", ha="center", fontsize=14,
-            family="monospace", fontweight="bold")
+            family=MONO, fontweight="bold")
 
     # original object, untouched
     _pybox(ax, 2.0, 5.3, 2.0, 0.9, "fnum", PURPLE, fs=12)
@@ -1368,7 +1464,7 @@ def type_conversion_new_object():
     # conversion creates a new object
     _pyarrow(ax, 3.5, 3.3, 5.5, 3.3, color=BLUE, lw=2.2)
     ax.text(4.5, 3.8, "int( )", ha="center", fontsize=11, color=BLUE,
-            family="monospace")
+            family=MONO)
     ax.text(4.5, 2.7, "reads the value,\nbuilds something new", ha="center",
             fontsize=8, color=GREY)
 
@@ -1379,7 +1475,7 @@ def type_conversion_new_object():
     # it is the new object that gets used
     _pyarrow(ax, 8.6, 3.3, 10.2, 3.3, color=GREEN, lw=2.2)
     ax.text(9.4, 3.8, "+ 10", ha="center", fontsize=11, color=GREEN,
-            family="monospace")
+            family=MONO)
     _pybox(ax, 11.0, 3.3, 1.8, 1.0, "66", GREEN, fs=12, mono=True)
 
     ax.text(6, 0.85, "The arithmetic happens on the new object. "
@@ -1400,7 +1496,7 @@ def print_sep_end():
         ax.set_xlim(-0.4, 13)
         ax.set_ylim(-1.5, 1.9)
         ax.axis("off")
-        ax.set_title(title, fontsize=11, loc="left", family="monospace")
+        ax.set_title(title, fontsize=11, loc="left", family=MONO)
         x = 0
         for text, kind in cells:
             w = 0.95
@@ -1410,7 +1506,7 @@ def print_sep_end():
                                         facecolor=color, edgecolor="black",
                                         alpha=0.85, lw=1.1))
             ax.text(x + w / 2, 0.05, text, ha="center", va="center",
-                    fontsize=11, color="white", family="monospace",
+                    fontsize=11, color="white", family=MONO,
                     fontweight="bold")
             if kind != "val":
                 ax.text(x + w / 2, -0.95, kind, ha="center", fontsize=8,
@@ -1649,7 +1745,7 @@ def _char_cells(ax, s, y, cell_w=1.0, fc=BLUE, x0=0.5):
                                     boxstyle="square,pad=0", facecolor=fc,
                                     edgecolor="black", alpha=0.85, lw=1.1))
         ax.text(x, y, disp, ha="center", va="center", fontsize=10 if ch != " " else 7,
-                color="white", family="monospace")
+                color="white", family=MONO)
         centers.append(x)
     return centers
 
@@ -1695,7 +1791,7 @@ def string_slicing():
                                     facecolor=fc, edgecolor="black",
                                     alpha=0.9 if colors[k] == GREEN else 0.4, lw=1.1))
         ax.text(x, 1.9, disp, ha="center", va="center",
-                fontsize=10 if ch != " " else 7, color="white", family="monospace")
+                fontsize=10 if ch != " " else 7, color="white", family=MONO)
         ax.text(x, 2.6, str(k), ha="center", fontsize=9, color=BLUE)
         centers.append(x)
     ax.annotate("start\n(included)", xy=(centers[0], 1.45), xytext=(centers[0], 0.4),
@@ -1717,7 +1813,7 @@ def string_slicing():
         ax.add_patch(FancyBboxPatch((x - 0.46, 1.5), 0.92, 0.8, boxstyle="square,pad=0",
                                     facecolor=PURPLE, edgecolor="black", alpha=0.9, lw=1.1))
         ax.text(x, 1.9, disp, ha="center", va="center",
-                fontsize=10 if ch != " " else 7, color="white", family="monospace")
+                fontsize=10 if ch != " " else 7, color="white", family=MONO)
     ax.text(n + 0.7, 1.9, "= 'dlrow olleh'", fontsize=11, color=PURPLE, va="center",
             fontweight="bold")
     fig.tight_layout()
@@ -1770,7 +1866,7 @@ def list_vs_array_memory():
         ax.add_patch(FancyBboxPatch((x - 0.75, 5.2), 1.5, 1.5, boxstyle="square,pad=0",
                                     facecolor=GREEN, edgecolor="black", alpha=0.85, lw=1.2))
         ax.text(x, 5.95, v, ha="center", va="center", fontsize=13, color="white",
-                family="monospace")
+                family=MONO)
         ax.text(x, 4.7, f"addr {100 + k}", ha="center", fontsize=8, color=GREY)
     ax.annotate("", xy=(8.3, 6.9), xytext=(0.85, 6.9),
                 arrowprops=dict(arrowstyle="<->", color=GREY, lw=1.2))
@@ -1791,7 +1887,7 @@ def list_vs_array_memory():
                                     boxstyle="square,pad=0", facecolor=BLUE,
                                     edgecolor="black", alpha=0.85, lw=1.2))
         ax.text(x, slot_y, a, ha="center", va="center", fontsize=9, color="white",
-                family="monospace")
+                family=MONO)
     ax.text(3.6, slot_y + 1.15, "the list (stores addresses)", ha="center",
             fontsize=9, color=BLUE)
     # scattered value objects along the bottom, arrows from slots
@@ -1801,7 +1897,7 @@ def list_vs_array_memory():
                                     boxstyle="round,pad=0.02", facecolor=ORANGE,
                                     edgecolor="black", alpha=0.85, lw=1.1))
         ax.text(vx, 1.8, val, ha="center", va="center", fontsize=9.5, color="white",
-                family="monospace")
+                family=MONO)
         ax.annotate("", xy=(vx, 2.35), xytext=(x, slot_y - 0.65),
                     arrowprops=dict(arrowstyle="-|>", color=GREY, lw=1.1,
                                     connectionstyle="arc3,rad=0.05"))
@@ -1904,7 +2000,7 @@ def function_anatomy():
     ax.add_patch(FancyBboxPatch((0.4, 3.0), 6.6, 5.2, boxstyle="round,pad=0.1",
                                 facecolor="#F4F6FA", edgecolor=GREY, lw=1.3))
     for text, y in lines:
-        ax.text(0.7, y, text, fontsize=11, family="monospace", va="center")
+        ax.text(0.7, y, text, fontsize=11, family=MONO, va="center")
 
     # labels pointing to parts
     def label(x, y, tx, ty, text, color):
@@ -1980,7 +2076,7 @@ def map_filter_reduce():
                                         boxstyle="round,pad=0.02", facecolor=color,
                                         edgecolor="black", alpha=a, lw=1.1))
             ax.text(x, y, str(v), ha="center", va="center", fontsize=11,
-                    color="white", family="monospace")
+                    color="white", family=MONO)
             centers.append(x)
         return centers
 
@@ -2059,11 +2155,11 @@ def _uml_class(ax, cx, top, w, name, attributes, methods, header=BLUE):
     for i, a in enumerate(attributes):
         y = top - name_h - pad / 2 - (i + 0.5) * line_h + pad / 2
         ax.text(left + 0.25, y, a, ha="left", va="center", fontsize=10.5,
-                family="monospace")
+                family=MONO)
     for i, m in enumerate(methods):
         y = bottom + meth_h - pad / 2 - (i + 0.5) * line_h + pad / 2
         ax.text(left + 0.25, y, m, ha="left", va="center", fontsize=10.5,
-                family="monospace")
+                family=MONO)
     return bottom, top
 
 
@@ -2092,7 +2188,7 @@ def class_diagram():
                 color=GREY, ha="center",
                 arrowprops=dict(arrowstyle="->", color=GREY))
     ax.text(5.0, 1.6, "-  private (hidden outside)\n+  public (usable outside)",
-            ha="center", va="center", fontsize=10, family="monospace",
+            ha="center", va="center", fontsize=10, family=MONO,
             bbox=dict(boxstyle="round,pad=0.4", facecolor="#f2f2f2",
                       edgecolor=GREY))
 
@@ -2154,9 +2250,9 @@ def class_blueprint_objects():
     ax.text(2.2, 5.35, "class (blueprint)", ha="center", fontsize=8.5, color=GREY,
             style="italic")
     ax.text(2.2, 4.5, "attributes:\nname, country", ha="center", fontsize=9.5,
-            family="monospace")
+            family=MONO)
     ax.text(2.2, 3.25, "method:\ngreet()", ha="center", fontsize=9.5,
-            family="monospace")
+            family=MONO)
 
     # three objects on the right
     specs = [
@@ -2171,9 +2267,9 @@ def class_blueprint_objects():
         ax.text(8.85, cy + 0.55, name, ha="left", fontsize=11, fontweight="bold",
                 color=color)
         ax.text(8.85, cy + 0.05, f"name = '{person}'", ha="left", fontsize=9.5,
-                family="monospace")
+                family=MONO)
         ax.text(8.85, cy - 0.45, f"country = '{country}'", ha="left", fontsize=9.5,
-                family="monospace")
+                family=MONO)
         _pyarrow(ax, 4.0, 4.5, 8.5, cy, color=color, lw=1.8, rad=0.0)
     ax.text(6.2, 6.7, "each call to Person(...)\nstamps out a new object",
             ha="center", fontsize=9, color=GREY, style="italic")
@@ -2197,8 +2293,8 @@ def self_current_object():
                                 facecolor="white", edgecolor=BLUE, lw=2))
     ax.text(6.1, 5.05, "Atm object", ha="center", fontsize=11, fontweight="bold",
             color=BLUE)
-    ax.text(6.1, 4.4, "pin", ha="center", fontsize=10, family="monospace")
-    ax.text(6.1, 3.8, "balance", ha="center", fontsize=10, family="monospace")
+    ax.text(6.1, 4.4, "pin", ha="center", fontsize=10, family=MONO)
+    ax.text(6.1, 3.8, "balance", ha="center", fontsize=10, family=MONO)
     ax.text(6.1, 3.05, "id: 0x7f3a...", ha="center", fontsize=8.5, color=GREY)
     ax.text(6.1, 1.9, "one object in memory", ha="center", fontsize=8.5,
             color=GREY, style="italic")
@@ -2216,7 +2312,7 @@ def self_current_object():
     _pyarrow(ax, 9.25, 4.2, 7.7, 4.0, color=GREEN, lw=2.2)
 
     ax.text(6.1, 6.6, "id(obj) == id(self)", ha="center", fontsize=11,
-            family="monospace", fontweight="bold",
+            family=MONO, fontweight="bold",
             bbox=dict(boxstyle="round,pad=0.35", facecolor="#f2f2f2",
                       edgecolor=GREY))
 
@@ -2243,7 +2339,7 @@ def reference_variables():
     ax.text(7.2, 4.8, "Person object", ha="center", fontsize=10.5,
             fontweight="bold", color=BLUE)
     ax.text(7.2, 4.15, "name = 'Aarav'", ha="center", fontsize=9.5,
-            family="monospace")
+            family=MONO)
     ax.text(7.2, 3.2, "id: 0x91b2...", ha="center", fontsize=8.5, color=GREY)
     _pybox(ax, 1.6, 5.4, 1.7, 0.9, "p", PURPLE, fs=12)
     _pybox(ax, 1.6, 2.6, 1.7, 0.9, "q", ORANGE, fs=12)
@@ -2260,7 +2356,7 @@ def reference_variables():
     ax.text(7.2, 4.8, "Person object", ha="center", fontsize=10.5,
             fontweight="bold", color=BLUE)
     ax.text(7.2, 4.15, "name = 'Ankit'", ha="center", fontsize=9.5,
-            family="monospace", color=RED)
+            family=MONO, color=RED)
     ax.text(7.2, 3.2, "id: 0x91b2...", ha="center", fontsize=8.5, color=GREY)
     _pybox(ax, 1.6, 5.4, 1.7, 0.9, "p", PURPLE, fs=12)
     _pybox(ax, 1.6, 2.6, 1.7, 0.9, "q", ORANGE, fs=12)
@@ -2298,16 +2394,16 @@ def encapsulation_capsule():
     ax.text(6.0, 5.3, "private data", ha="center", fontsize=10, color="white",
             fontweight="bold")
     ax.text(6.0, 4.75, "__pin", ha="center", fontsize=9.5, color="white",
-            family="monospace")
+            family=MONO)
     ax.text(6.0, 4.25, "__balance", ha="center", fontsize=9.5, color="white",
-            family="monospace")
+            family=MONO)
 
     # getter and setter gates
     ax.add_patch(FancyBboxPatch((3.9, 2.0), 3.5, 0.85,
                                 boxstyle="round,pad=0.03,rounding_size=0.08",
                                 facecolor=GREEN, edgecolor="black", lw=1.3))
     ax.text(5.65, 2.42, "get_balance()  /  set_balance()", ha="center",
-            fontsize=9, color="white", family="monospace")
+            fontsize=9, color="white", family=MONO)
 
     # allowed path: through getter/setter
     _pyarrow(ax, 0.9, 2.42, 3.85, 2.42, color=GREEN, lw=2.4)
@@ -2320,7 +2416,7 @@ def encapsulation_capsule():
     ax.text(10.75, 6.35, "blocked:", ha="center", fontsize=9, color=RED,
             fontweight="bold")
     ax.text(10.75, 5.95, "obj.__balance = 'x'", ha="center", fontsize=8.5,
-            color=RED, family="monospace")
+            color=RED, family=MONO)
     # a drawn "no entry" mark (circle + slash), avoids a missing-glyph tofu box
     ax.add_patch(Circle((8.95, 5.4), 0.32, facecolor="white", edgecolor=RED,
                         lw=2.6, zorder=5))
@@ -3315,7 +3411,7 @@ def array_axes():
                                         facecolor=BLUE, edgecolor="black",
                                         alpha=0.85, lw=1.1))
             ax.text(c + 0.45, y + 0.45, str(data[r][c]), ha="center", va="center",
-                    color="white", fontsize=12, family="monospace")
+                    color="white", fontsize=12, family=MONO)
     # axis 0 arrow: down the rows (left side)
     ax.annotate("", xy=(-0.7, -0.1), xytext=(-0.7, rows - 0.1),
                 arrowprops=dict(arrowstyle="-|>", color=RED, lw=2.2))
@@ -3349,7 +3445,7 @@ def ndarray_dimensions():
                                     boxstyle="square,pad=0", facecolor=BLUE,
                                     edgecolor="black", alpha=0.85, lw=1.1))
         ax.text(1.95 + k * 1.7, 4.95, str(k), ha="center", va="center",
-                color="white", fontsize=12, family="monospace")
+                color="white", fontsize=12, family=MONO)
 
     # ---- 2D: a 3x3 grid
     ax = axes[1]
@@ -3393,7 +3489,7 @@ def reshape_1d_to_2d():
                                     boxstyle="square,pad=0", facecolor=BLUE,
                                     edgecolor="black", alpha=0.85, lw=1.1))
         ax.text(0.95 + k, 1.45, str(k), ha="center", va="center",
-                color="white", fontsize=11, family="monospace")
+                color="white", fontsize=11, family=MONO)
 
     # bottom: folded into 3 rows of 4, row-major
     ax = axes[1]
@@ -3407,7 +3503,7 @@ def reshape_1d_to_2d():
                                         boxstyle="square,pad=0", facecolor=ORANGE,
                                         edgecolor="black", alpha=0.85, lw=1.1))
             ax.text(3.95 + c, 3.05 - r * 0.95, str(val), ha="center", va="center",
-                    color="white", fontsize=11, family="monospace")
+                    color="white", fontsize=11, family=MONO)
     ax.annotate("fill row 0, then row 1, then row 2", xy=(8.4, 2.1),
                 xytext=(8.9, 0.4), fontsize=9, color=GREY,
                 arrowprops=dict(arrowstyle="->", color=GREY))
@@ -3434,14 +3530,14 @@ def fancy_indexing():
                                     edgecolor="black",
                                     alpha=0.9 if chosen else 0.4, lw=1.1))
         ax.text(0.95 + k, 4.45, str(v), ha="center", va="center",
-                color="white", fontsize=11, family="monospace")
+                color="white", fontsize=11, family=MONO)
         ax.text(0.95 + k, 5.1, str(k), ha="center", color=BLUE, fontsize=9)
     ax.text(len(values) / 2 + 0.5, 5.6, "a = [10, 20, 30, 40, 50, 60]",
             ha="center", fontsize=10, color=GREY)
 
     # index array
     ax.text(0.95, 2.7, "a[[0, 2, 4]]", fontsize=12, color=GREEN,
-            fontweight="bold", family="monospace")
+            fontweight="bold", family=MONO)
 
     # result row
     for j, p in enumerate(picks):
@@ -3449,7 +3545,7 @@ def fancy_indexing():
                                     boxstyle="square,pad=0", facecolor=GREEN,
                                     edgecolor="black", alpha=0.9, lw=1.1))
         ax.text(0.95 + j, 1.05, str(values[p]), ha="center", va="center",
-                color="white", fontsize=11, family="monospace")
+                color="white", fontsize=11, family=MONO)
         ax.annotate("", xy=(0.95 + j, 1.55), xytext=(0.95 + p, 3.95),
                     arrowprops=dict(arrowstyle="-|>", color=GREEN, lw=1.3,
                                     connectionstyle="arc3,rad=-0.1"))
@@ -3475,7 +3571,7 @@ def boolean_mask():
                                     boxstyle="square,pad=0", facecolor=BLUE,
                                     edgecolor="black", alpha=0.85, lw=1.1))
         ax.text(0.95 + k, 5.45, str(v), ha="center", va="center",
-                color="white", fontsize=11, family="monospace")
+                color="white", fontsize=11, family=MONO)
     ax.text(0.2, 5.45, "a", ha="right", va="center", color=GREY, fontsize=11)
 
     # mask row
@@ -3495,7 +3591,7 @@ def boolean_mask():
                                     boxstyle="square,pad=0", facecolor=GREEN,
                                     edgecolor="black", alpha=0.9, lw=1.1))
         ax.text(0.95 + j, 1.25, str(v), ha="center", va="center",
-                color="white", fontsize=11, family="monospace")
+                color="white", fontsize=11, family=MONO)
     ax.text(0.2, 1.25, "a[a > 10]", ha="right", va="center", color=GREEN,
             fontsize=10)
     ax.set_title("Boolean indexing: a True/False mask keeps the matching elements")
@@ -3517,7 +3613,7 @@ def broadcasting_stretch():
                                     boxstyle="square,pad=0", facecolor=color,
                                     edgecolor="black", alpha=alpha, lw=1.1))
         ax.text(1.05 + c, 3.65 - r, text, ha="center", va="center",
-                color="white", fontsize=11, family="monospace")
+                color="white", fontsize=11, family=MONO)
 
     col = [0, 10, 20]
     row = [0, 1, 2]
@@ -3567,12 +3663,12 @@ def series_anatomy():
                                     facecolor=ORANGE, edgecolor="black",
                                     alpha=0.85, lw=1.1))
         ax.text(2.2, y + 0.4, lab, ha="center", va="center", color="white",
-                fontsize=11, family="monospace")
+                fontsize=11, family=MONO)
         ax.add_patch(FancyBboxPatch((3.2, y), 2.0, 0.8, boxstyle="square,pad=0",
                                     facecolor=BLUE, edgecolor="black",
                                     alpha=0.85, lw=1.1))
         ax.text(4.2, y + 0.4, str(v), ha="center", va="center", color="white",
-                fontsize=11, family="monospace")
+                fontsize=11, family=MONO)
     ax.annotate("name: cycling distance (km)", xy=(5.25, 5.0), xytext=(5.9, 5.7),
                 fontsize=10, color=GREEN,
                 arrowprops=dict(arrowstyle="-|>", color=GREEN, lw=1.3))
@@ -3580,7 +3676,7 @@ def series_anatomy():
                 fontsize=10, color=PURPLE,
                 arrowprops=dict(arrowstyle="-|>", color=PURPLE, lw=1.3))
     ax.text(6.0, 3.0, "s[\"wed\"] -> 65\ns.iloc[2] -> 65", fontsize=10,
-            family="monospace", color=GREY)
+            family=MONO, color=GREY)
     ax.set_title("A Series: labelled values with a name and a dtype")
     save(fig, "series_anatomy.png")
 
@@ -3604,7 +3700,7 @@ def dataframe_anatomy():
                                     facecolor=ORANGE, edgecolor="black",
                                     alpha=0.85, lw=1.1))
         ax.text(1.0, y + 0.42, lab, ha="center", va="center", color="white",
-                fontsize=11, family="monospace")
+                fontsize=11, family=MONO)
         ax.text(0.2, y + 0.42, str(r), ha="right", va="center", color=GREY,
                 fontsize=9)
     x = 1.9
@@ -3619,12 +3715,12 @@ def dataframe_anatomy():
                                         facecolor=color, edgecolor="black",
                                         alpha=0.85, lw=1.1))
             ax.text(x + w / 2, y + 0.42, v, ha="center", va="center",
-                    color="white", fontsize=10, family="monospace")
+                    color="white", fontsize=10, family=MONO)
         x += w + 0.3
     ax.text(8.2, 4.0, "df.loc[\"b\"]  by label,\nend label included", fontsize=10,
-            family="monospace", color=ORANGE)
+            family=MONO, color=ORANGE)
     ax.text(8.2, 2.6, "df.iloc[1]  by position,\nend excluded", fontsize=10,
-            family="monospace", color=GREY)
+            family=MONO, color=GREY)
     ax.text(0.2, 0.3, "grey numbers: positions 0, 1, 2", fontsize=9, color=GREY)
     ax.set_title("A DataFrame: Series that share one row index")
     save(fig, "dataframe_anatomy.png")
@@ -3644,7 +3740,7 @@ def split_apply_combine():
                                     facecolor=color, edgecolor="black",
                                     alpha=0.85, lw=1.0))
         ax.text(x + w / 2, y + 0.31, text, ha="center", va="center",
-                color="white", fontsize=fs, family="monospace")
+                color="white", fontsize=fs, family=MONO)
 
     # original table
     ax.text(1.4, 5.9, "table", ha="center", fontsize=10, color=GREY,
@@ -3702,7 +3798,7 @@ def join_types():
         ax.set_xlim(0, 6)
         ax.set_ylim(0, 6.2)
         ax.axis("off")
-        ax.set_title(f'how="{kind}"', fontsize=11, family="monospace")
+        ax.set_title(f'how="{kind}"', fontsize=11, family=MONO)
         for i, k in enumerate(keys):
             y = 4.4 - i * 0.95
             l = left.get(k)
@@ -3715,7 +3811,7 @@ def join_types():
                                             facecolor=col, edgecolor="black",
                                             alpha=0.85, lw=1.0))
                 ax.text(x + w / 2, y + 0.4, txt, ha="center", va="center",
-                        color="white", fontsize=10, family="monospace")
+                        color="white", fontsize=10, family=MONO)
         ax.text(0.9, 5.45, "key", ha="center", fontsize=9, color=GREY)
         ax.text(2.2, 5.45, "left", ha="center", fontsize=9, color=BLUE)
         ax.text(3.8, 5.45, "right", ha="center", fontsize=9, color=ORANGE)
@@ -3735,7 +3831,7 @@ def concat_axes():
                                     facecolor=color, edgecolor="black",
                                     alpha=0.85, lw=1.1))
         ax.text(x + w / 2, y + h / 2, text, ha="center", va="center",
-                color="white", fontsize=10, family="monospace")
+                color="white", fontsize=10, family=MONO)
 
     for ax, t in zip(axes, titles):
         ax.set_xlim(0, 8)
@@ -3787,7 +3883,7 @@ def multiindex_stack_unstack():
                                     facecolor=color, edgecolor="black",
                                     alpha=0.85, lw=1.0))
         ax.text(x + w / 2, y + h / 2, text, ha="center", va="center",
-                color="white", fontsize=fs, family="monospace")
+                color="white", fontsize=fs, family=MONO)
 
     ax.text(2.6, 5.7, "Series with a MultiIndex", ha="center", fontsize=10,
             color=GREY, fontweight="bold")
@@ -3806,11 +3902,11 @@ def multiindex_stack_unstack():
     ax.annotate("", xy=(8.1, 3.9), xytext=(4.8, 3.9),
                 arrowprops=dict(arrowstyle="-|>", color=GREEN, lw=1.6))
     ax.text(6.45, 4.15, "unstack()", ha="center", fontsize=11, color=GREEN,
-            family="monospace")
+            family=MONO)
     ax.annotate("", xy=(4.8, 2.9), xytext=(8.1, 2.9),
                 arrowprops=dict(arrowstyle="-|>", color=RED, lw=1.6))
     ax.text(6.45, 2.4, "stack()", ha="center", fontsize=11, color=RED,
-            family="monospace")
+            family=MONO)
 
     ax.text(11.0, 5.7, "DataFrame", ha="center", fontsize=10, color=GREY,
             fontweight="bold")
@@ -3842,7 +3938,7 @@ def long_vs_wide_melt():
                                     facecolor=color, edgecolor="black",
                                     alpha=0.85, lw=1.0))
         ax.text(x + w / 2, y + h / 2, text, ha="center", va="center",
-                color="white", fontsize=fs, family="monospace")
+                color="white", fontsize=fs, family=MONO)
 
     ax.text(2.6, 6.0, "wide", ha="center", fontsize=11, color=GREY,
             fontweight="bold")
@@ -3857,11 +3953,11 @@ def long_vs_wide_melt():
     ax.annotate("", xy=(7.0, 4.6), xytext=(5.3, 4.6),
                 arrowprops=dict(arrowstyle="-|>", color=GREEN, lw=1.6))
     ax.text(6.15, 4.9, "melt", ha="center", fontsize=11, color=GREEN,
-            family="monospace")
+            family=MONO)
     ax.annotate("", xy=(5.3, 3.4), xytext=(7.0, 3.4),
                 arrowprops=dict(arrowstyle="-|>", color=RED, lw=1.6))
     ax.text(6.15, 2.9, "pivot", ha="center", fontsize=11, color=RED,
-            family="monospace")
+            family=MONO)
 
     ax.text(10.2, 6.0, "long", ha="center", fontsize=11, color=GREY,
             fontweight="bold")
@@ -3896,7 +3992,7 @@ def pivot_table_fold():
                                     facecolor=color, edgecolor="black",
                                     alpha=0.85, lw=1.0))
         ax.text(x + w / 2, y + h / 2, text, ha="center", va="center",
-                color="white", fontsize=fs, family="monospace")
+                color="white", fontsize=fs, family=MONO)
 
     ax.text(2.4, 5.8, "long table", ha="center", fontsize=10, color=GREY,
             fontweight="bold")
@@ -3911,7 +4007,7 @@ def pivot_table_fold():
     ax.annotate("", xy=(8.2, 3.6), xytext=(5.0, 3.6),
                 arrowprops=dict(arrowstyle="-|>", color=GREEN, lw=1.8))
     ax.text(6.6, 4.1, 'pivot_table(index="class",\ncolumns="sex",\nvalues="fare")',
-            ha="center", fontsize=8.5, family="monospace", color=GREEN)
+            ha="center", fontsize=8.5, family=MONO, color=GREEN)
 
     ax.text(11.0, 5.8, "pivot table (mean)", ha="center", fontsize=10,
             color=GREY, fontweight="bold")
@@ -4065,7 +4161,7 @@ def matplotlib_two_interfaces():
                                     boxstyle="round,pad=0.02,rounding_size=0.25",
                                     facecolor="#F4F4F4", edgecolor=color, lw=2))
         for j, line in enumerate(lines):
-            ax.text(0.9, 7.4 - j * 1.1, line, family="monospace", fontsize=10.5,
+            ax.text(0.9, 7.4 - j * 1.1, line, family=MONO, fontsize=10.5,
                     ha="left", va="center")
         ax.text(5, 1.2, foot, ha="center", va="center", fontsize=10.5, color=color,
                 fontweight="bold")
@@ -4130,7 +4226,7 @@ def seaborn_plot_families():
         ax.text(x0 + 1.75, y0 + 2.4, name, ha="center", va="center", fontsize=12, color="white",
                 fontweight="bold")
         ax.text(x0 + 1.75, y0 + 1.45, question, ha="center", va="center", fontsize=9.5, style="italic")
-        ax.text(x0 + 1.75, y0 + 0.6, funcs, ha="center", va="center", fontsize=8.8, family="monospace")
+        ax.text(x0 + 1.75, y0 + 0.6, funcs, ha="center", va="center", fontsize=8.8, family=MONO)
     save(fig, "seaborn_plot_families.png")
 def plotly_figure_structure():
     """A Plotly figure is a list of traces (data) plus one layout, drawn together."""
@@ -4180,9 +4276,9 @@ def dash_callback_flow():
     ax.add_patch(FancyBboxPatch((4.55, 1.2), 2.9, 3.6, boxstyle="round,pad=0.02,rounding_size=0.15",
                                 facecolor="#F4F4F4", edgecolor=ORANGE, lw=2.4))
     ax.text(6.0, 5.5, "Server: callback", ha="center", va="center", fontsize=11, color=ORANGE, fontweight="bold")
-    ax.text(6.0, 4.15, "@app.callback", ha="center", va="center", fontsize=9.5, family="monospace")
+    ax.text(6.0, 4.15, "@app.callback", ha="center", va="center", fontsize=9.5, family=MONO)
     ax.text(6.0, 3.0, "def update(country, year):\n    filter the data\n    build a figure\n    return fig", ha="center",
-            va="center", fontsize=8, family="monospace")
+            va="center", fontsize=8, family=MONO)
     ax.text(10.1, 5.5, "Browser: Output", ha="center", va="center", fontsize=11, color=GREEN, fontweight="bold")
     _mlbox(ax, 10.1, 3.0, 3.2, 1.5, "dcc.Graph\nid=\"chart\"\nproperty: figure", GREEN, fs=9.5)
     _mlarrow(ax, 3.5, 4.1, 4.5, 3.6, BLUE)
@@ -4194,6 +4290,13 @@ def dash_callback_flow():
             ha="center", va="center", fontsize=9.5, style="italic")
     save(fig, "dash_callback_flow.png")
 if __name__ == "__main__":
+    # `python generate_diagrams.py gradient_descent_steps array_axes` redraws
+    # only the named figures (handy when tuning one); no arguments draws all.
+    import sys
+    if len(sys.argv) > 1:
+        for _name in sys.argv[1:]:
+            globals()[_name]()
+        sys.exit(0)
     bernoulli_pmf()
     binomial_shapes()
     binomial_simulation()
