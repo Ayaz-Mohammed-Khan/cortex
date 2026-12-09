@@ -54,7 +54,10 @@ A figure that still fails is not written over the published image: it goes
 to ASSETS/_review/<name> with the problem areas outlined in red, and the run
 prints FAIL. So an image is finalized only when it passes. The last step is
 visual: `python ASSETS/figure_qa.py sheet` lays every figure on one contact
-sheet (failures framed red) to look over before committing.
+sheet (failures framed red) to look over before committing, and
+`sheet --changed` shows each figure that differs from the last commit beside
+its committed version. The rules these checks serve are written down in the
+figure rule book (.kiro/steering/Cortex figure rule book.md).
 """
 
 from __future__ import annotations
@@ -931,13 +934,82 @@ def sheet(files, out_prefix, cols=4, rows=4, cell=(480, 330)):
     return pages
 
 
+def changed_figures(root=None):
+    """Lesson figures (content/*/ASSETS/*.png) that differ from the last
+    commit or are new, each with its committed bytes (None when new), via git.
+    Deleted figures are left out: there is nothing to look at."""
+    import subprocess
+    root = root or os.path.dirname(HERE)
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=root, capture_output=True)
+
+    listed = git("diff", "--name-only", "-z", "HEAD", "--", "content").stdout.split(b"\0")
+    listed += git("ls-files", "--others", "--exclude-standard", "-z", "--", "content").stdout.split(b"\0")
+    out = []
+    for raw in listed:
+        rel = raw.decode("utf-8")
+        path = os.path.join(root, rel)
+        if not rel.lower().endswith(".png") or "/ASSETS/" not in rel or not os.path.exists(path):
+            continue
+        before = git("show", f"HEAD:{rel}")
+        out.append((path, before.stdout if before.returncode == 0 else None))
+    return out
+
+
+def side_by_side(pairs, folder):
+    """One image per changed figure: its committed version beside the new one
+    (a new figure stands alone), saved under the figure's own name so the
+    contact sheet still finds its QA record. Open these for full size."""
+    from io import BytesIO
+    from PIL import Image, ImageDraw, ImageFont
+    os.makedirs(folder, exist_ok=True)
+    files = []
+    for path, before in pairs:
+        panes = [("after" if before else "new", Image.open(path).convert("RGB"))]
+        if before:
+            panes.insert(0, ("before", Image.open(BytesIO(before)).convert("RGB")))
+        gap = 48
+        width = sum(im.width for _, im in panes) + gap * (len(panes) - 1)
+        # Labels sized to the image, so they stay legible on the sheet.
+        size = max(28, round(width / 55))
+        try:
+            font = ImageFont.truetype(os.path.join(HERE, "fonts", "OverusedGrotesk-Medium.ttf"), size)
+        except Exception:
+            font = ImageFont.load_default()
+        top = size + 20
+        page = Image.new("RGB", (width, top + max(im.height for _, im in panes)), "white")
+        d = ImageDraw.Draw(page)
+        x = 0
+        for label, im in panes:
+            d.text((x + 4, 6), label, fill=(98, 101, 111), font=font)
+            page.paste(im, (x, top))
+            x += im.width + gap
+        out = os.path.join(folder, os.path.basename(path))
+        page.save(out)
+        files.append(out)
+    return files
+
+
 if __name__ == "__main__":
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == "sheet":
-        # python ASSETS/figure_qa.py sheet [--repaired] [folder ...]
+        # python ASSETS/figure_qa.py sheet [--repaired | --changed] [folder ...]
         #   --repaired   only figures the last run repaired or failed
+        #   --changed    only figures that differ from the last commit (git),
+        #                each beside its committed version (compare-sheet-N.png)
         args = sys.argv[2:]
         repaired_only = "--repaired" in args
+        if "--changed" in args:
+            pairs = changed_figures()
+            if not pairs:
+                print("no lesson figure differs from the last commit")
+                sys.exit(0)
+            os.makedirs(REVIEW_DIR, exist_ok=True)
+            files = side_by_side(pairs, os.path.join(REVIEW_DIR, "compare"))
+            for p in sheet(files, os.path.join(REVIEW_DIR, "compare-sheet"), cols=2, rows=4, cell=(960, 360)):
+                print(p)
+            sys.exit(0)
         args = [a for a in args if a != "--repaired"]
         content = os.environ.get("CONTENT_ROOT", os.path.join(os.path.dirname(HERE), "content"))
         folders = args or sorted(
