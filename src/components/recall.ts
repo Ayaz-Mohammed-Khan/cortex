@@ -57,12 +57,6 @@ let banks = new Map<string, Quiz>();
 /** Route -> display label, read from the shared review-labels map. */
 let labels: Record<string, string> = {};
 
-/** Option letters for the multiple-choice markers (mirrors `quiz.ts`). */
-const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
-
-/** The check-mark icon used in the modal header (mirrors `quiz.ts`). */
-const ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>';
 
 /** Read the serialized `route -> Quiz` map, or an empty map on any failure. */
 function readBanks(): Map<string, Quiz> {
@@ -260,34 +254,36 @@ function modal(): HTMLElement | null {
 }
 
 /** The modal header (reuses the global quiz header markup/classes). */
-function headHtml(sub: string): string {
+const ARROW = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+
+/** The session header, as in the approved design (mirrors `quiz.ts`). */
+function headHtml(position: string): string {
+  const kind = session?.kind === 'monthly' ? 'Monthly sweep' : 'Weekly recall';
   return (
-    '<div class="quiz-head">' +
-    `<span class="quiz-head-ic">${ICON}</span>` +
-    `<div class="quiz-head-text"><b>Recall session</b><span>${escapeHtml(sub)}</span></div>` +
-    '<button type="button" class="quiz-close" data-recall-close>Esc <span aria-hidden="true">✕</span></button>' +
+    '<div class="ses-h">' +
+    `<div class="ses-ti"><span class="label">${escapeHtml(kind)} · untimed · does not change review dates</span>` +
+    '<h2 class="ses-name">Mixed recall</h2></div>' +
+    `<div class="ses-meta"><span class="label">Untimed</span><span class="label">${escapeHtml(position)}</span></div>` +
+    '<button type="button" class="ib quiz-close" data-recall-close aria-label="Close">' +
+    '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
     '</div>'
   );
 }
 
-/** The progress row (bar + per-question pills), from the session state. */
+/** One thin bar per question: right, wrong, current, or to come. */
 function progressHtml(): string {
   if (!session) return '';
-  const total = session.questions.length;
-  const pct = total > 0 ? Math.round((session.index / total) * 100) : 0;
-  const pills = session.questions
+  const bars = session.questions
     .map((_, k) => {
-      const cls = k < session!.index ? (session!.outcomes[k] ? 'ok' : 'no') : '';
-      return `<span class="quiz-pill ${cls}"></span>`;
+      const cls = k < session!.index ? (session!.outcomes[k] ? 'ok' : 'no') : k === session!.index ? 'cur' : '';
+      return `<i class="${cls}"></i>`;
     })
     .join('');
-  return (
-    '<div class="quiz-prog-row">' +
-    `<div class="quiz-prog"><div style="width:${pct}%"></div></div>` +
-    `<div class="quiz-pills">${pills}</div>` +
-    '</div>'
-  );
+  return `<div class="ses-pills" aria-hidden="true">${bars}</div>`;
 }
+
+/** Index of the picked, not yet checked option. */
+let picked: number | null = null;
 
 /** Render the current question (or the score card when past the end). */
 function render(): void {
@@ -299,71 +295,66 @@ function render(): void {
   }
   const q = session.questions[session.index]!;
   const total = session.questions.length;
-  const last = session.index === total - 1;
+  picked = null;
 
-  // "From: Topic" source label — the one piece unique to a cross-note session.
-  const source = `<p class="recall-source">From: ${escapeHtml(q.sourceLabel)}</p>`;
+  // "From: Topic", the one piece unique to a cross-lesson session.
+  const source = `<span class="from recall-source"><span class="sw"></span>From: ${escapeHtml(q.sourceLabel)}</span>`;
   const scenario =
     'scenario' in q && q.scenario
-      ? `<p class="quiz-scenario"><b>Scenario.</b> ${fmt(q.scenario)}</p>`
+      ? `<blockquote class="quiz-scenario"><b>Scenario.</b> ${fmt(q.scenario)}</blockquote>`
       : '';
-  const stem = `<p class="quiz-q"><span class="quiz-qnum">Q${session.index + 1}.</span>${fmt(q.question)}</p>`;
-
-  let bodyInner = source + scenario + stem;
-  let footInner = '';
+  let body = source + scenario + `<h3 class="ses-q">${fmt(q.question)}</h3>`;
 
   if (q.type === 'card') {
-    // Self-grade recall card: flip to reveal the model answer, then rate it.
     const note = q.explanation ?? '';
-    bodyInner +=
-      '<div class="quiz-card-answer" data-recall-card-answer hidden>' +
-      `<b>Answer.</b> ${fmt(q.answer)}` +
-      (note ? `<span class="quiz-card-note">${fmt(note)}</span>` : '') +
-      '</div>';
-    footInner =
-      `<span class="quiz-count">${session.index + 1} / ${total}</span>` +
-      '<button type="button" class="quiz-btn quiz-btn-ghost" data-recall-flip>Flip card</button>' +
-      '<span class="quiz-grade" data-recall-grade hidden>' +
-      '<button type="button" class="quiz-btn quiz-btn-ghost" data-recall-grade-val="0">Missed it</button>' +
-      `<button type="button" class="quiz-btn quiz-btn-primary" data-recall-grade-val="1">Got it${last ? '' : ' →'}</button>` +
-      '</span>';
+    body +=
+      '<p class="ses-hint" data-recall-card-hint>Answer in your head or out loud, then reveal.</p>' +
+      '<div class="quiz-card-answer fb" data-recall-card-answer hidden role="status">' +
+      `<b>Model answer.</b> ${fmt(q.answer)}` +
+      (note ? `<div class="mis">${fmt(note)}</div>` : '') +
+      '</div>' +
+      '<div class="rv-act" data-recall-reveal-row>' +
+      '<button type="button" class="btn pri lg" data-recall-flip>Reveal the answer</button>' +
+      '<span class="ses-keys">Space to reveal</span></div>' +
+      '<div class="rv-act" data-recall-grade hidden>' +
+      '<button type="button" class="btn lg" data-recall-grade-val="0">I missed it</button>' +
+      '<button type="button" class="btn lg" data-recall-grade-val="1">Partly</button>' +
+      '<button type="button" class="btn pri lg" data-recall-grade-val="1">I knew it</button>' +
+      '<span class="ses-keys">Keys 1, 2, 3</span></div>';
   } else {
-    // Auto-graded mcq/scenario: pick an option, lock it, advance (test flow).
     const opts = q.options
       .map(
         (o, k) =>
-          `<button type="button" class="quiz-opt" data-recall-opt="${k}">` +
-          `<span class="quiz-mk">${LETTERS[k]}</span><span>${fmt(o)}</span></button>`,
+          `<button type="button" class="quiz-opt" data-recall-opt="${k}" aria-pressed="false">` +
+          `<span class="quiz-mk">${k + 1}</span><span>${fmt(o)}</span></button>`,
       )
       .join('');
-    bodyInner += `<div class="quiz-opts">${opts}</div>`;
-    footInner = `<span class="quiz-count">${session.index + 1} / ${total}</span>`;
+    body +=
+      `<div class="quiz-opts" role="group" aria-label="Answer options">${opts}</div>` +
+      '<div class="rv-act">' +
+      '<button type="button" class="btn pri lg" data-recall-check disabled>Check answer</button>' +
+      `<button type="button" class="btn lg" data-recall-skip>I don't know</button>` +
+      `<span class="ses-keys">Keys 1 to ${Math.min(9, q.options.length)}, then Enter</span></div>`;
   }
 
   m.innerHTML =
     headHtml(`Question ${session.index + 1} of ${total}`) +
-    `<div class="quiz-prog-wrap">${progressHtml()}</div>` +
-    `<div class="quiz-body">${bodyInner}</div>` +
-    `<div class="quiz-foot">${footInner}</div>`;
+    progressHtml() +
+    `<div class="ses-b quiz-body">${body}</div>` +
+    '<p class="ses-foot">Recall checks that ideas still connect after time apart. It never changes progress or review dates.</p>';
 }
 
 /** Render the final score card plus the per-topic breakdown. */
 function renderScore(m: HTMLElement): void {
   if (!session) return;
 
-  // Mark the cycle done — the ONLY store write recall ever makes. No progress,
+  // Mark the cycle done: the ONLY store write recall ever makes. No progress,
   // review, or attempt slices are touched.
   markCycleDone(session);
 
   const total = session.questions.length;
   const correct = session.outcomes.filter(Boolean).length;
-  const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
-
   const kindLabel = session.kind === 'weekly' ? 'Weekly recall' : 'Monthly sweep';
-  const msg =
-    correct === total
-      ? 'Everything still coheres. The whole window recalled from memory.'
-      : `${correct} of ${total} recalled across the window. Revisit the shaky topics while it is fresh.`;
 
   // Per-topic breakdown: correct / total grouped by the question's source note,
   // in first-seen order so the list reads in the order topics appeared.
@@ -380,6 +371,14 @@ function renderScore(m: HTMLElement): void {
     row.total += 1;
     if (session!.outcomes[k]) row.correct += 1;
   });
+  const weak = order.filter((label) => {
+    const row = tally.get(label)!;
+    return row.correct < row.total;
+  });
+  const msg =
+    weak.length === 0
+      ? `${kindLabel} is marked done. Everything still connects.`
+      : `${kindLabel} is marked done. Weak spots: ${weak.slice(0, 3).join(', ')}${weak.length > 3 ? ', and more' : ''}.`;
   const breakdown =
     '<ul class="recall-breakdown">' +
     order
@@ -397,18 +396,61 @@ function renderScore(m: HTMLElement): void {
     '</ul>';
 
   m.innerHTML =
-    headHtml(`${kindLabel} complete`) +
-    '<div class="quiz-body"><div class="quiz-score">' +
-    `<div class="quiz-ring" style="--p:${pct}"><span>${correct}/${total}</span></div>` +
-    `<div class="quiz-score-pct">${pct}%</div>` +
-    `<div class="quiz-score-msg">${escapeHtml(msg)}</div>` +
-    '</div>' +
+    headHtml('Finished') +
+    '<div class="ses-b res">' +
+    `<span class="label">${escapeHtml(kindLabel)} complete</span>` +
+    `<div class="res-score">${correct}<small> of ${total}</small></div>` +
+    `<p class="res-v ${weak.length ? 'no' : 'ok'}">${escapeHtml(msg)}</p>` +
     breakdown +
-    '</div>' +
-    '<div class="quiz-foot">' +
-    '<span class="quiz-count">Recall only, nothing is graded</span>' +
-    '<button type="button" class="quiz-btn quiz-btn-primary" data-recall-close>Done</button>' +
+    '<div class="rv-act"><button type="button" class="btn pri lg" data-recall-close>Back to My learning</button></div>' +
     '</div>';
+}
+
+/** Pick an option; checking is a separate step. */
+function pickOption(optBtn: HTMLElement): void {
+  const m = modal();
+  if (!session || !m) return;
+  const q = session.questions[session.index]!;
+  if (q.type === 'card' || session.outcomes[session.index] !== undefined) return;
+  picked = Number(optBtn.dataset.recallOpt);
+  m.querySelectorAll<HTMLElement>('[data-recall-opt]').forEach((btn) => {
+    const on = Number(btn.dataset.recallOpt) === picked;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.classList.toggle('is-picked', on);
+  });
+  m.querySelector('[data-recall-check]')?.removeAttribute('disabled');
+}
+
+/** Check the picked option (or "I don't know") and explain it, as in the design. */
+function checkAnswer(skip = false): void {
+  const m = modal();
+  if (!session || !m) return;
+  const q = session.questions[session.index]!;
+  if (q.type === 'card' || session.outcomes[session.index] !== undefined) return;
+  if (!skip && picked === null) return;
+  const right = !skip && picked === q.answer;
+  session.outcomes[session.index] = right;
+  m.querySelectorAll<HTMLButtonElement>('[data-recall-opt]').forEach((b) => {
+    const k = Number(b.dataset.recallOpt);
+    b.disabled = true;
+    b.classList.toggle('is-correct', k === q.answer);
+    b.classList.toggle('is-wrong', !right && k === picked);
+  });
+  const last = session.index + 1 >= session.questions.length;
+  const row = m.querySelector('.ses-b .rv-act');
+  row?.insertAdjacentHTML(
+    'beforebegin',
+    '<div class="fb" role="status">' +
+      `<b>${right ? 'Correct.' : skip ? 'The answer is marked.' : 'Not quite.'}</b> ${fmt(q.explanation)}` +
+      (q.misconception ? `<div class="mis">${fmt(q.misconception)}</div>` : '') +
+      '</div>',
+  );
+  if (row) {
+    row.innerHTML =
+      `<button type="button" class="btn pri lg" data-recall-next>${last ? 'See result' : 'Next question'}${ARROW}</button>` +
+      '<span class="ses-keys">Enter to continue</span>';
+    row.querySelector<HTMLButtonElement>('[data-recall-next]')?.focus();
+  }
 }
 
 /**
@@ -469,37 +511,16 @@ function startMonthly(): void {
   startSession('monthly', monthly.routes);
 }
 
-/** Auto-graded answer: lock the choice, record the outcome, advance. */
-function answerOption(optBtn: HTMLElement): void {
-  const m = modal();
-  if (!session || !m) return;
-  const q = session.questions[session.index]!;
-  if (q.type === 'card') return;
-  if (session.outcomes[session.index] !== undefined) return; // already answered
-
-  const picked = Number(optBtn.dataset.recallOpt);
-  session.outcomes[session.index] = picked === q.answer;
-
-  // Brief tactile feedback that the click registered, then advance — no
-  // right/wrong reveal mid-session (that is the end-of-session breakdown's job).
-  m.querySelectorAll<HTMLElement>('[data-recall-opt]').forEach((btn) => {
-    (btn as HTMLButtonElement).disabled = true;
-    if (Number(btn.dataset.recallOpt) === picked) btn.classList.add('is-picked');
-  });
-  window.setTimeout(() => {
-    if (!session) return;
-    session.index += 1;
-    render();
-  }, 180);
-}
-
 /** Flip a self-grade card to reveal the model answer and the grade buttons. */
 function flipCard(): void {
   const m = modal();
   if (!m) return;
   m.querySelector('[data-recall-card-answer]')?.removeAttribute('hidden');
-  m.querySelector('[data-recall-flip]')?.remove();
-  m.querySelector('[data-recall-grade]')?.removeAttribute('hidden');
+  m.querySelector('[data-recall-card-hint]')?.remove();
+  m.querySelector('[data-recall-reveal-row]')?.remove();
+  const grade = m.querySelector<HTMLElement>('[data-recall-grade]');
+  grade?.removeAttribute('hidden');
+  grade?.querySelector<HTMLButtonElement>('.btn.pri')?.focus();
 }
 
 /** Record a self-grade outcome and advance. */
@@ -536,7 +557,22 @@ function onClick(event: MouseEvent): void {
   }
   const opt = target.closest<HTMLElement>('[data-recall-opt]');
   if (opt) {
-    answerOption(opt);
+    pickOption(opt);
+    return;
+  }
+  if (target.closest('[data-recall-check]')) {
+    checkAnswer();
+    return;
+  }
+  if (target.closest('[data-recall-skip]')) {
+    checkAnswer(true);
+    return;
+  }
+  if (target.closest('[data-recall-next]')) {
+    if (session) {
+      session.index += 1;
+      render();
+    }
     return;
   }
   if (target.closest('[data-recall-flip]')) {
@@ -547,6 +583,44 @@ function onClick(event: MouseEvent): void {
   if (grade) {
     gradeCard(grade.dataset.recallGradeVal === '1');
     return;
+  }
+}
+
+/**
+ * Keyboard answering, as in the design: digits pick an option or grade a
+ * revealed card, Enter checks or continues, Space reveals a card.
+ */
+function onKeydown(event: KeyboardEvent): void {
+  const dlg = dialog();
+  if (!dlg || !dlg.open || event.metaKey || event.ctrlKey || event.altKey) return;
+  const el = event.target as HTMLElement | null;
+  if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+  if (/^[1-9]$/.test(event.key)) {
+    const n = Number(event.key) - 1;
+    const grades = dlg.querySelector<HTMLElement>('[data-recall-grade]:not([hidden])');
+    const target = grades
+      ? grades.querySelectorAll<HTMLButtonElement>('[data-recall-grade-val]')[n]
+      : dlg.querySelectorAll<HTMLButtonElement>('[data-recall-opt]')[n];
+    if (target && !target.disabled) {
+      event.preventDefault();
+      target.click();
+    }
+    return;
+  }
+  if (event.key === 'Enter' && el?.tagName !== 'BUTTON') {
+    const go = dlg.querySelector<HTMLButtonElement>('[data-recall-next]') ?? dlg.querySelector<HTMLButtonElement>('[data-recall-check]');
+    if (go && !go.disabled) {
+      event.preventDefault();
+      go.click();
+    }
+    return;
+  }
+  if (event.key === ' ' && el?.tagName !== 'BUTTON') {
+    const flip = dlg.querySelector<HTMLButtonElement>('[data-recall-flip]');
+    if (flip) {
+      event.preventDefault();
+      flip.click();
+    }
   }
 }
 
@@ -578,6 +652,7 @@ if (typeof document !== 'undefined') {
     sync();
   };
   document.addEventListener('click', onClick);
+  document.addEventListener('keydown', onKeydown);
   document.addEventListener('astro:page-load', init);
   onRecallChange(sync);
   init();

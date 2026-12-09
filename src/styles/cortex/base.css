@@ -89,9 +89,13 @@
   --c-warn: #e0a65a;
   --c-bad: #e2727a;
   --c-info: #7ea6f6;
+  --lv-1: #5fbf8f;
+  --lv-2: #7ea6f6;
+  --lv-3: #ec7a82;
   --c-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(236, 235, 228, 0.07);
-  --logo-bg: #a99cff;
-  --logo-fg: #0b0d14;
+  /* Paper glyph on the accent badge (legible at 16px in a dark tab bar). */
+  --logo-bg: #8f84ff;
+  --logo-fg: #f6f5f0;
 }
 [data-theme='light'] {
   color-scheme: light;
@@ -119,6 +123,9 @@
   --c-warn: #a96a12;
   --c-bad: #bb3a44;
   --c-info: #2f6fd6;
+  --lv-1: #2a8659;
+  --lv-2: #2f6fd6;
+  --lv-3: #c03a45;
   --c-shadow: 0 24px 60px -24px rgba(30, 30, 60, 0.28), 0 0 0 1px rgba(26, 26, 26, 0.07);
   --logo-bg: #5b45e0;
   --logo-fg: #ffffff;
@@ -279,6 +286,30 @@ body.cx {
   width: 15px;
   height: 15px;
 }
+/* Toggles painted by lesson-actions.ts. The label never changes; the pressed
+   look carries the state: a filled green check for "I know this", a filled
+   accent pin for "Pin". */
+.known-btn[aria-pressed='true'] {
+  color: var(--c-fg);
+  border-color: color-mix(in srgb, var(--c-ok) 60%, var(--c-line-2));
+  background: color-mix(in srgb, var(--c-ok) 12%, var(--c-surface));
+}
+.known-btn[aria-pressed='true'] .i circle {
+  fill: var(--c-ok);
+  stroke: var(--c-ok);
+}
+.known-btn[aria-pressed='true'] .i path {
+  stroke: var(--c-surface);
+  stroke-width: 2;
+}
+.pin-btn[aria-pressed='true'] {
+  color: var(--c-accent-fg);
+  border-color: color-mix(in srgb, var(--c-accent) 70%, var(--c-line-2));
+  background: var(--c-accent-bg);
+}
+.pin-btn[aria-pressed='true'] .i path:first-child {
+  fill: currentColor;
+}
 .ib {
   display: inline-flex;
   align-items: center;
@@ -421,10 +452,31 @@ body.cx {
 .diff i b:nth-child(3) {
   height: 10px;
 }
+/* Levels are colour coded everywhere: beginner green, intermediate blue,
+   advanced red. The word is always shown or announced too, so colour is never
+   the only cue. */
+.diff[data-l='1'],
+.lv-1 {
+  --lv: var(--lv-1);
+}
+.diff[data-l='2'],
+.lv-2 {
+  --lv: var(--lv-2);
+}
+.diff[data-l='3'],
+.lv-3 {
+  --lv: var(--lv-3);
+}
+.diff[data-l],
+.lv-1,
+.lv-2,
+.lv-3 {
+  color: var(--lv);
+}
 .diff[data-l='1'] i b:nth-child(1),
 .diff[data-l='2'] i b:nth-child(-n + 2),
 .diff[data-l='3'] i b {
-  background: var(--c-fg-2);
+  background: var(--lv);
 }
 .panel {
   background: var(--c-surface);
@@ -1198,5 +1250,114 @@ table.tb {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+/* ---------- One-time logo intro ----------
+   The Layout head script adds `html.intro` on the first page load in a browser
+   (never under reduced motion) and removes it after 1.15s or on the first key
+   or pointer press. The whole sequence is CSS, so it plays before any module
+   script loads: the badge settles, the three nodes appear, the edges draw
+   between them, the wordmark types in, and the veil fades off the page that
+   was rendered underneath all along. The veil ends `visibility: hidden`, so a
+   page whose script never removes the class is still usable. */
+.intro-veil {
+  display: none;
+}
+html.intro .intro-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: var(--c-bg);
+  animation: iv-out 0.26s var(--ease) 0.86s forwards;
+}
+.iv-mark {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.iv-mark svg {
+  width: 56px;
+  height: 56px;
+  overflow: visible;
+}
+.iv-bg {
+  fill: var(--logo-bg);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: iv-pop 0.34s var(--ease) both;
+}
+.iv-ln {
+  stroke: var(--logo-fg);
+  stroke-width: 2;
+  stroke-linecap: round;
+  fill: none;
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+  animation: iv-draw 0.3s var(--ease) forwards;
+}
+.iv-ln:nth-of-type(1) { animation-delay: 0.32s; }
+.iv-ln:nth-of-type(2) { animation-delay: 0.38s; }
+.iv-ln:nth-of-type(3) { animation-delay: 0.44s; }
+.iv-dt {
+  fill: var(--logo-fg);
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  animation: iv-dot 0.28s var(--ease) forwards;
+}
+.iv-dt:nth-of-type(1) { animation-delay: 0.14s; }
+.iv-dt:nth-of-type(2) { animation-delay: 0.22s; }
+.iv-dt:nth-of-type(3) { animation-delay: 0.3s; }
+.iv-word {
+  font: 400 30px var(--f-label);
+  letter-spacing: -0.01em;
+  color: var(--c-fg);
+}
+.iv-word span {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(4px);
+  animation: iv-ch 0.24s var(--ease) forwards;
+  animation-delay: calc(0.4s + var(--i) * 0.04s);
+}
+@keyframes iv-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes iv-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes iv-dot {
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes iv-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes iv-ch {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.intro .intro-veil {
+    display: none;
+  }
+}
+@media print {
+  .intro-veil {
+    display: none !important;
   }
 }

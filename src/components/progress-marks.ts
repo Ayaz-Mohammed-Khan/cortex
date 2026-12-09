@@ -8,8 +8,10 @@
  *
  *   [data-route-status="<route>"]     a status chip. Text and `--c` colour
  *                                     become "Review due" (warn), "Completed"
- *                                     (ok), or "Not started" (muted); the chip
- *                                     is unhidden and gets `data-state`.
+ *                                     or "Known" (ok; "Known" when completed
+ *                                     through "I know this"), or "Not started"
+ *                                     (muted); the chip is unhidden and gets
+ *                                     `data-state`.
  *   [data-routes-progress="r1|r2|.."] a group meter. Its `[data-rp-text]`
  *                                     child reads "2 of 5 done", a `.meter > i`
  *                                     child gets `--p`, and it is unhidden once
@@ -18,7 +20,7 @@
  * Bound once on `astro:page-load` (so it survives View Transitions) and kept
  * live through the store's change events, including other tabs.
  */
-import { isDone, onChange } from '@/lib/progress';
+import { isDone, isKnown, onChange } from '@/lib/progress';
 import { getReview, onReviewChange } from '@/lib/review';
 
 export type RouteState = 'due' | 'done' | 'todo';
@@ -36,8 +38,10 @@ const COLOUR: Record<RouteState, string> = { due: 'var(--c-warn)', done: 'var(--
 function paint(): void {
   const now = Date.now();
   document.querySelectorAll<HTMLElement>('[data-route-status]').forEach((el) => {
-    const st = routeState(el.dataset.routeStatus ?? '', now);
-    el.textContent = LABEL[st];
+    const route = el.dataset.routeStatus ?? '';
+    const st = routeState(route, now);
+    // A lesson completed through "I know this" is done, worded as "Known".
+    el.textContent = st === 'done' && isKnown(route) ? 'Known' : LABEL[st];
     el.dataset.state = st;
     el.style.setProperty('--c', COLOUR[st]);
     el.hidden = false;

@@ -229,7 +229,7 @@ class ForceGraph {
           .distance((l) => (l.gap ? 34 : sameTrack(l) ? (this.mini ? 34 : 44) : this.mini ? 56 : 96))
           .strength((l) => (l.gap ? 0.5 : sameTrack(l) ? 0.6 : 0.18)),
       )
-      .force('charge', forceManyBody<N>().strength(this.mini ? -70 : -150).distanceMax(this.mini ? 220 : 520))
+      .force('charge', forceManyBody<N>().strength(this.mini ? -160 : -150).distanceMax(this.mini ? 260 : 520))
       .force('center', forceCenter(0, 0))
       .force('x', forceX<N>(0).strength(this.mini ? 0.08 : 0.045))
       .force('y', forceY<N>(0).strength(this.mini ? 0.08 : 0.055))
@@ -323,6 +323,41 @@ class ForceGraph {
       l.el.setAttribute('y2', (t.y ?? 0).toFixed(1));
     }
     for (const n of this.nodes) n.el?.setAttribute('transform', `translate(${(n.x ?? 0).toFixed(1)},${(n.y ?? 0).toFixed(1)})`);
+    if (this.mini) this.placeMiniLabels();
+  }
+
+  /**
+   * The rail graph labels every node, as in the design. To keep labels apart,
+   * each one sits on the side facing away from the current lesson: left of
+   * nodes to its left, right of nodes to its right, and above or below the
+   * ones straight above or below it. The current lesson's label sits on top.
+   */
+  private placeMiniLabels(): void {
+    const c = this.byId.get(this.current);
+    const cx = c?.x ?? 0;
+    const cy = c?.y ?? 0;
+    for (const n of this.nodes) {
+      const t = n.el?.querySelector('text');
+      if (!t) continue;
+      const dx = (n.x ?? 0) - cx;
+      const dy = (n.y ?? 0) - cy;
+      const gap = n.r + 5;
+      let x = 0;
+      let y = -gap - 1;
+      let anchor = 'middle';
+      if (n.id !== this.current) {
+        if (Math.abs(dx) > Math.abs(dy) * 0.6) {
+          x = dx < 0 ? -gap : gap;
+          y = 3.5;
+          anchor = dx < 0 ? 'end' : 'start';
+        } else if (dy > 0) {
+          y = gap + 9;
+        }
+      }
+      t.setAttribute('x', x.toFixed(1));
+      t.setAttribute('y', y.toFixed(1));
+      t.setAttribute('text-anchor', anchor);
+    }
   }
 
   private applyView(): void {
@@ -338,9 +373,11 @@ class ForceGraph {
     const ys = this.nodes.map((n) => n.y ?? 0);
     if (!xs.length) return;
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-    const pad = this.mini ? 26 : 70;
+    // The rail graph's labels sit beside nodes, so leave room on the sides.
+    const pad = this.mini ? 22 : 70;
+    const padX = this.mini ? 78 : pad;
     const reserve = !this.mini && w > 900 ? 300 : 0;
-    const k = Math.min((w - reserve - pad * 2) / Math.max(1, maxX - minX), (h - pad * 2) / Math.max(1, maxY - minY), this.mini ? 1.3 : 1.6);
+    const k = Math.min((w - reserve - padX * 2) / Math.max(1, maxX - minX), (h - pad * 2) / Math.max(1, maxY - minY), this.mini ? 1.3 : 1.6);
     const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
     const target = { k, tx: (w - reserve) / 2 + reserve - cx * k, ty: h / 2 - cy * k };
     if (!smooth || reducedMotion()) {

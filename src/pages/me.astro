@@ -8,6 +8,7 @@
  *   - Due for review: every lesson whose review has come due, most overdue
  *     first, each opening its quiz in review mode, plus "Start review", which
  *     walks the whole queue (`./review-due`, unchanged);
+ *   - Pinned: the reader's bookmarked lessons, newest first, with their state;
  *   - Coming up: reviews due over the next 14 days;
  *   - Cumulative recall: the weekly and monthly cross-lesson sessions
  *     (`./recall`, unchanged, with its dialog);
@@ -70,6 +71,15 @@ const icon = (d: string) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="tru
         </div>
         <ul class="due-ls" data-me-due-list></ul>
         <p class="empty" data-me-due-empty>Nothing is due. Pass a lesson's quiz and its first review is scheduled automatically.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="me-pins-h">
+        <div class="panel-h">
+          <h2 id="me-pins-h">Pinned</h2>
+          <span class="cap" data-me-pins-cap>Your bookmarks</span>
+        </div>
+        <ul class="due-ls" data-me-pins></ul>
+        <p class="empty" data-me-pins-empty>Nothing pinned. Press Pin on a lesson to keep it here and at the top of search.</p>
       </section>
 
       <section class="panel" aria-labelledby="me-up-h">
@@ -175,7 +185,7 @@ const icon = (d: string) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="tru
     <form method="dialog" class="v2m-in" data-me-reset-form>
       <p class="label" style="color:var(--c-bad)">Reset</p>
       <h2 id="me-reset-h">Erase all progress in this browser?</h2>
-      <p>This clears completed lessons, every review schedule, recall history, and your notes. Back up first if you might want them back.</p>
+      <p>This clears completed lessons, pins, every review schedule, recall history, and your notes. Back up first if you might want them back.</p>
       <label class="label" for="me-reset-in">Type RESET to confirm</label>
       <input id="me-reset-in" class="reset-in" autocomplete="off" spellcheck="false" data-me-reset-in />
       <div class="v2m-f">

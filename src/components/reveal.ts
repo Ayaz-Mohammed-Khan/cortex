@@ -11,6 +11,12 @@
 let io: IntersectionObserver | null = null;
 
 function arm(): void {
+  // While the one-time logo intro covers the page (`html.intro`, see the
+  // Layout head script), wait for it to lift so the entrance motion is seen.
+  if (document.documentElement.classList.contains('intro')) {
+    document.addEventListener('cortex:intro-end', arm, { once: true });
+    return;
+  }
   const pending = [...document.querySelectorAll<HTMLElement>('[data-reveal]:not(.is-in)')];
   if (pending.length === 0) return;
   const reduced =

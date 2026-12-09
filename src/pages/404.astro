@@ -33,7 +33,7 @@ const notesLanding = '/' + site.tree.slug;
     <ul class="nf-subj" aria-label="Subjects">
       {SUBJECTS.map((s) => (
         <li style={`--card:var(--card-${s.id})`}>
-          {s.status === 'live' ? (
+          {s.roadmap ? (
             <a class="nf-c" href={`/${s.slug}`}>
               {hasCover(s.id) && <Fragment set:html={cover(s.id)} />}
               {s.name}

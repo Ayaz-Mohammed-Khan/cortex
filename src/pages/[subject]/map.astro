@@ -16,7 +16,7 @@
  */
 import { loadSite } from '@/lib/content';
 import { buildRoadmapModel, type MapItem } from '@/lib/roadmap-model';
-import { LIVE_SUBJECTS, type Subject } from '@/data/subjects';
+import { ROADMAP_SUBJECTS, type Subject } from '@/data/subjects';
 import { SUGGEST_TOPIC_URL } from '@/lib/links';
 import Layout from '@/components/Layout.astro';
 import SeoHead from '@/components/SeoHead.astro';
@@ -24,13 +24,14 @@ import SubjectHeader from '@/components/SubjectHeader.astro';
 export const prerender = true;
 
 export function getStaticPaths() {
-  return LIVE_SUBJECTS.map((s) => ({ params: { subject: s.slug }, props: { subjectId: s.id } }));
+  return ROADMAP_SUBJECTS.map((s) => ({ params: { subject: s.slug }, props: { subjectId: s.id } }));
 }
 interface Props {
   subjectId: string;
 }
 const { subjectId } = Astro.props as Props;
-const subject = LIVE_SUBJECTS.find((s) => s.id === subjectId) as Subject;
+const subject = ROADMAP_SUBJECTS.find((s) => s.id === subjectId) as Subject;
+const planned = subject.status === 'planned';
 const site = await loadSite();
 const model = await buildRoadmapModel(site, subject.roadmap!);
 const m = model.layout;
@@ -61,7 +62,7 @@ const payload = {
 };
 ---
 
-<Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome="app">
+<Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome="app" subjectId={subject.id}>
   <SeoHead
     slot="head"
     displayName={`${subject.name} map`}
@@ -161,7 +162,10 @@ const payload = {
                 <text class="mp-me" x={x0 + 50} y={r.cy + 15}>
                   {live ? `${r.track.lessons.length} LESSONS` : 'PLANNED'}
                   <tspan data-mp-due></tspan>
-                  {` · ${(r.track.difficulty ?? 'core').toUpperCase()}`}
+                  {' · '}
+                  <tspan class={r.track.difficulty ? `mp-lv lv-${{ beginner: 1, intermediate: 2, advanced: 3 }[r.track.difficulty]}` : undefined}>
+                    {(r.track.difficulty ?? 'core').toUpperCase()}
+                  </tspan>
                 </text>
                 {live && (
                   <>
@@ -188,7 +192,10 @@ const payload = {
     </div>
     <aside class="map-side" data-map-side hidden aria-live="polite"></aside>
   </div>
-  <p class="map-hint">Select a track or topic to see what it covers. On a phone, scroll the map sideways.</p>
+  <p class="map-hint">
+    {planned ? 'A planned subject: every topic is on the syllabus, none is written yet. ' : ''}Select a track or topic to see what
+    it covers. On a phone, scroll the map sideways.
+  </p>
 
   <script type="application/json" data-map-data set:html={JSON.stringify(payload)} />
 </Layout>

@@ -93,12 +93,7 @@ function clock(totalSec: number): string {
   return `${m}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Option letters for the multiple-choice markers. */
-const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-/** The check-mark icon used in the modal header. */
-const ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>';
 
 /** Parsed quiz + the note route it belongs to, read from the page once. */
 interface QuizState {
@@ -198,38 +193,64 @@ function fmt(s: string): string {
   return esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
 }
 
-function headHtml(sub: string, showTimer = false): string {
-  const title = mode === 'flashcards' ? 'Flashcards' : 'Test yourself';
-  const timer = showTimer
+/** The lesson's title, read from the page (the quiz island has only its route). */
+function lessonName(): string {
+  return document.querySelector('[data-pagefind-meta="displayName"]')?.textContent?.trim() || 'This lesson';
+}
+
+/**
+ * The session header, as in the approved design: what kind of run this is and
+ * the lesson's name on the left; the clock (graded runs) or "Untimed", and the
+ * position, on the right; then the close control.
+ */
+function headHtml(position: string, showTimer = false): string {
+  const kind =
+    mode === 'flashcards'
+      ? 'Flashcards · practice, never graded'
+      : inReviewMode()
+        ? 'Review · graded attempt'
+        : 'Test yourself · graded attempt';
+  const clockHtml = showTimer
     ? `<span class="quiz-timer" data-quiz-timer title="Time remaining" aria-label="Time remaining">${clock(secondsLeft())}</span>`
-    : '';
+    : '<span class="label">Untimed</span>';
   return (
-    '<div class="quiz-head">' +
-    `<span class="quiz-head-ic">${ICON}</span>` +
-    `<div class="quiz-head-text"><b>${title}</b><span>${esc(sub)}</span></div>` +
-    timer +
-    '<button type="button" class="quiz-close" data-quiz-close>Esc <span aria-hidden="true">✕</span></button>' +
+    '<div class="ses-h">' +
+    `<div class="ses-ti"><span class="label">${esc(kind)}</span><h2 class="ses-name">${esc(lessonName())}</h2></div>` +
+    `<div class="ses-meta">${clockHtml}<span class="label">${esc(position)}</span></div>` +
+    '<button type="button" class="ib quiz-close" data-quiz-close aria-label="Close">' +
+    '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>' +
     '</div>'
   );
 }
 
+/** One thin bar per question: answered right, answered wrong, current, or to come. */
 function progressHtml(): string {
   if (!state) return '';
-  const total = activeQuestions.length;
-  const pct = total > 0 ? Math.round((index / total) * 100) : 0;
-  const pills = activeQuestions
+  const bars = activeQuestions
     .map((_, k) => {
-      const cls = k < index ? (outcomes[k] ? 'ok' : 'no') : '';
-      return `<span class="quiz-pill ${cls}"></span>`;
+      const cls = k < index ? (outcomes[k] ? 'ok' : 'no') : k === index ? 'cur' : '';
+      return `<i class="${cls}"></i>`;
     })
     .join('');
+  return `<div class="ses-pills" aria-hidden="true">${bars}</div>`;
+}
+
+/** The explanatory line under the card, per mode. */
+function footHtml(): string {
+  if (mode === 'flashcards') {
+    return '<p class="ses-foot">Flashcards are practice over the whole bank. Use the graded quiz to complete the lesson.</p>';
+  }
+  const total = activeQuestions.length;
+  const passMark = Math.ceil(total * PASS_RATIO);
   return (
-    '<div class="quiz-prog-row">' +
-    `<div class="quiz-prog"><div style="width:${pct}%"></div></div>` +
-    `<div class="quiz-pills">${pills}</div>` +
-    '</div>'
+    `<p class="ses-foot">The clock keeps running if you close this window. Score ${passMark} of ${total} to ` +
+    `${inReviewMode() ? 'keep the lesson complete and push the next review out' : 'complete the lesson'}. ` +
+    'Each answer is explained as soon as you check it.</p>'
   );
 }
+
+/** Index of the option the reader has picked but not yet submitted (graded runs). */
+let picked: number | null = null;
 
 /** Render the current question (or the score card when past the end). */
 function render(): void {
@@ -241,73 +262,71 @@ function render(): void {
   }
   const q = activeQuestions[index]!;
   const total = activeQuestions.length;
-  const last = index === total - 1;
+  picked = null;
 
   const scenario =
     'scenario' in q && q.scenario
-      ? `<p class="quiz-scenario"><b>Scenario.</b> ${fmt(q.scenario)}</p>`
+      ? `<blockquote class="quiz-scenario"><b>Scenario.</b> ${fmt(q.scenario)}</blockquote>`
       : '';
-  const unitLabel = mode === 'flashcards' ? 'Card' : 'Q';
-  const stem = `<p class="quiz-q"><span class="quiz-qnum">${unitLabel}${index + 1}.</span>${fmt(q.question)}</p>`;
+  const stem = `<h3 class="ses-q">${fmt(q.question)}</h3>`;
 
-  // Flashcards mode: EVERY question is a flip-and-grade recall card. For a
+  // Flashcards mode: EVERY question is a reveal-and-grade recall card. For a
   // multiple-choice question the options are hidden (recall, not recognition)
   // and its correct option becomes the model answer.
   const asCard = mode === 'flashcards' || q.type === 'card';
-
-  let bodyInner = scenario + stem;
-  let footInner = '';
+  let body = scenario + stem;
 
   if (asCard) {
-    const answerText =
-      q.type === 'card' ? q.answer : (q.options[q.answer] ?? '');
+    const answerText = q.type === 'card' ? q.answer : (q.options[q.answer] ?? '');
     const note =
       q.type === 'card'
         ? q.explanation
-        : [q.explanation, q.misconception ? `Watch out: ${q.misconception}` : '']
-            .filter(Boolean)
-            .join(' ');
-    bodyInner +=
-      (mode === 'flashcards' ? '<p class="fc-hint">Recall the answer, then flip.</p>' : '') +
-      '<div class="quiz-card-answer" data-quiz-card-answer hidden>' +
-      `<b>${mode === 'flashcards' ? 'Answer.' : 'Model answer.'}</b> ${fmt(answerText)}` +
-      (note ? `<span class="quiz-card-note">${fmt(note)}</span>` : '') +
-      '</div>';
-    footInner =
-      `<span class="quiz-count">${index + 1} / ${total}</span>` +
-      '<button type="button" class="quiz-btn quiz-btn-ghost" data-quiz-flip>Flip card</button>' +
-      '<span class="quiz-grade" data-quiz-grade hidden>' +
-      '<button type="button" class="quiz-btn quiz-btn-ghost" data-quiz-grade-val="0">Missed it</button>' +
-      `<button type="button" class="quiz-btn quiz-btn-primary" data-quiz-grade-val="1">Got it${last ? '' : ' →'}</button>` +
-      '</span>';
+        : [q.explanation, q.misconception ? `Watch out: ${q.misconception}` : ''].filter(Boolean).join(' ');
+    // Practice offers "Partly" (counted as recalled, as in the design); a card
+    // inside a graded attempt stays strictly two-way.
+    const grades =
+      mode === 'flashcards'
+        ? '<button type="button" class="btn lg" data-quiz-grade-val="0">I missed it</button>' +
+          '<button type="button" class="btn lg" data-quiz-grade-val="1">Partly</button>' +
+          '<button type="button" class="btn pri lg" data-quiz-grade-val="1">I knew it</button>' +
+          '<span class="ses-keys">Keys 1, 2, 3</span>'
+        : '<button type="button" class="btn lg" data-quiz-grade-val="0">I missed it</button>' +
+          '<button type="button" class="btn pri lg" data-quiz-grade-val="1">I knew it</button>' +
+          '<span class="ses-keys">Keys 1, 2</span>';
+    body +=
+      '<p class="ses-hint" data-quiz-card-hint>Answer in your head or out loud, then reveal.</p>' +
+      '<div class="quiz-card-answer fb" data-quiz-card-answer hidden role="status">' +
+      `<b>${q.type === 'card' ? 'Model answer.' : 'Answer.'}</b> ${fmt(answerText)}` +
+      (note ? `<div class="mis">${fmt(note)}</div>` : '') +
+      '</div>' +
+      '<div class="rv-act" data-quiz-reveal-row>' +
+      '<button type="button" class="btn pri lg" data-quiz-flip>Reveal the answer</button>' +
+      '<span class="ses-keys">Space to reveal</span>' +
+      '</div>' +
+      `<div class="rv-act" data-quiz-grade hidden>${grades}</div>`;
   } else {
-    // Graded quiz: options only. No explanation, no right/wrong reveal mid-test
-    // (that is for flashcards practice and the end-of-quiz review). Picking an
-    // option locks it and advances immediately — test conditions.
     const opts = q.options
       .map(
         (o, k) =>
-          `<button type="button" class="quiz-opt" data-quiz-opt="${k}">` +
-          `<span class="quiz-mk">${LETTERS[k]}</span><span>${fmt(o)}</span></button>`,
+          `<button type="button" class="quiz-opt" data-quiz-opt="${k}" aria-pressed="false">` +
+          `<span class="quiz-mk">${k + 1}</span><span>${fmt(o)}</span></button>`,
       )
       .join('');
-    bodyInner += `<div class="quiz-opts">${opts}</div>`;
-    footInner = `<span class="quiz-count">${index + 1} / ${total}</span>`;
+    body +=
+      `<div class="quiz-opts" role="group" aria-label="Answer options">${opts}</div>` +
+      '<div class="rv-act">' +
+      '<button type="button" class="btn pri lg" data-quiz-submit disabled>Check answer</button>' +
+      `<button type="button" class="btn lg" data-quiz-skip>I don't know</button>` +
+      `<span class="ses-keys">Keys 1 to ${Math.min(9, q.options.length)}, then Enter</span>` +
+      '</div>';
   }
 
-  const headSub =
-    mode === 'flashcards'
-      ? `Flashcards · card ${index + 1} of ${total}`
-      : `Question ${index + 1} of ${total}`;
-
+  const position = `${mode === 'flashcards' ? 'Card' : 'Question'} ${index + 1} of ${total}`;
   m.innerHTML =
-    headHtml(headSub, mode === 'quiz') +
-    `<div class="quiz-prog-wrap">${progressHtml()}</div>` +
-    `<div class="quiz-body">${bodyInner}</div>` +
-    `<div class="quiz-foot">${footInner}</div>`;
+    headHtml(position, mode === 'quiz') + progressHtml() + `<div class="ses-b quiz-body">${body}</div>` + footHtml();
 }
 
-/** Render the final score card. */
+/** Render the final score card (the design's result screen). */
 function renderScore(m: HTMLElement): void {
   if (!state) return;
   stopTimer(); // the clock never runs on the results screen
@@ -317,28 +336,30 @@ function renderScore(m: HTMLElement): void {
   if (mode === 'quiz') clearAttempt(state.route);
   const total = activeQuestions.length;
   const correct = outcomes.filter(Boolean).length;
-  const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+  const score = (label: string) =>
+    `<span class="label">${esc(label)}</span><div class="res-score">${correct}<small> of ${total}</small></div>`;
 
   // Flashcards mode: practice only. No pass/fail, no completion, no review
-  // scheduling — just a recall tally and the option to go again.
+  // scheduling: a recall tally and the option to go again.
   if (mode === 'flashcards') {
     const missed = total - correct;
     const fcMsg =
       missed === 0
-        ? 'Every card recalled from memory. Nicely done.'
-        : `${correct} recalled, ${missed} to firm up. Run it again while it is fresh.`;
+        ? 'Every card recalled from memory. Nothing was graded or rescheduled.'
+        : `${correct} recalled, ${missed} to firm up. Practice only: nothing was graded or rescheduled.`;
     m.innerHTML =
-      headHtml('Flashcards complete') +
-      '<div class="quiz-body"><div class="quiz-score">' +
-      `<div class="quiz-ring" style="--p:${pct}"><span>${correct}/${total}</span></div>` +
-      `<div class="quiz-score-pct">${pct}%</div>` +
-      `<div class="quiz-score-msg">${esc(fcMsg)}</div>` +
-      '</div></div>' +
-      '<div class="quiz-foot">' +
-      '<span class="quiz-count">Practice only, not graded</span>' +
-      '<button type="button" class="quiz-btn quiz-btn-ghost" data-quiz-retry>Shuffle &amp; restart</button>' +
-      '<button type="button" class="quiz-btn quiz-btn-primary" data-quiz-close>Done</button>' +
-      '</div>';
+      headHtml('Finished') +
+      `<div class="ses-b res">${score(`${lessonName()} · flashcards`)}` +
+      `<p class="res-v ok">${esc(fcMsg)}</p>` +
+      '<div class="res-grid">' +
+      `<div><span class="label">Recalled</span><b>${correct}</b></div>` +
+      `<div><span class="label">To firm up</span><b>${missed}</b></div>` +
+      `<div><span class="label">Cards</span><b>${total}</b></div>` +
+      '</div>' +
+      '<div class="rv-act">' +
+      '<button type="button" class="btn pri lg" data-quiz-retry>Shuffle and go again</button>' +
+      '<button type="button" class="btn lg" data-quiz-close>Done</button>' +
+      '</div></div>';
     return;
   }
 
@@ -352,17 +373,12 @@ function renderScore(m: HTMLElement): void {
   // Enrolls the note on its first completion; re-grades it on every revisit.
   const nextItem = recordReview(state.route, correct, total, passed);
   const dueDate = new Date(nextItem.due);
-  const nextMsg = passed
-    ? `Next review ${formatDue(nextItem.due)} (${dueDate.toLocaleDateString()}).`
-    : 'This topic will come back for review shortly.';
 
   // On a FAIL there is no instant retry: the note is scheduled for review and
   // the quiz stays locked until that review is due (the banner enforces this).
-  // So the message tells the reader when they can try again, and points them to
-  // flashcards for practice in the meantime.
   const msg = passed
-    ? `Strong recall. The note is marked complete. ${nextMsg}`
-    : `You scored ${correct} of ${total} (need ${passMark}). This topic is scheduled for review, so your next attempt opens ${formatDue(nextItem.due)}. Use Flashcards to practise until then.`;
+    ? 'Passed. The lesson is marked complete, and its next review is scheduled just before you would forget.'
+    : `Below the pass mark of ${passMark}. The quiz locks until its review comes due ${formatDue(nextItem.due)}; use Flashcards to practise until then.`;
 
   // In a review session, the primary action continues to the next due note
   // (or finishes the session) rather than just closing the dialog.
@@ -370,28 +386,21 @@ function renderScore(m: HTMLElement): void {
   const remaining = review ? readQueue() : [];
   const primary = review
     ? remaining.length > 0
-      ? '<button type="button" class="quiz-btn quiz-btn-primary" data-quiz-review-next>Next review →</button>'
-      : '<button type="button" class="quiz-btn quiz-btn-primary" data-quiz-review-done>Finish review ✓</button>'
-    : '<button type="button" class="quiz-btn quiz-btn-primary" data-quiz-close>Done</button>';
-  const countLabel = review
-    ? remaining.length > 0
-      ? `${remaining.length} more to review`
-      : 'Last one, nice work'
-    : passed
-      ? 'Quiz complete'
-      : 'Locked until review';
+      ? `<button type="button" class="btn pri lg" data-quiz-review-next>Next review (${remaining.length} left)</button>`
+      : '<button type="button" class="btn pri lg" data-quiz-review-done>Finish review</button>'
+    : '<button type="button" class="btn pri lg" data-quiz-close>Done</button>';
+  const interval = Math.max(0, Math.round(nextItem.intervalDays));
 
   m.innerHTML =
-    headHtml(review ? 'Review' : 'Results') +
-    '<div class="quiz-body"><div class="quiz-score">' +
-    `<div class="quiz-ring" style="--p:${pct}"><span>${correct}/${total}</span></div>` +
-    `<div class="quiz-score-pct">${pct}%</div>` +
-    `<div class="quiz-score-msg">${esc(msg)}</div>` +
-    '</div></div>' +
-    '<div class="quiz-foot">' +
-    `<span class="quiz-count">${esc(countLabel)}</span>` +
-    primary +
-    '</div>';
+    headHtml('Finished') +
+    `<div class="ses-b res">${score(`${lessonName()} · graded attempt`)}` +
+    `<p class="res-v ${passed ? 'ok' : 'no'}">${esc(msg)}</p>` +
+    '<div class="res-grid">' +
+    `<div><span class="label">Next review</span><b title="${esc(dueDate.toLocaleDateString())}">${esc(formatDue(nextItem.due))}</b></div>` +
+    `<div><span class="label">Interval</span><b>${interval === 0 ? 'Reset' : `${interval} ${interval === 1 ? 'day' : 'days'}`}</b></div>` +
+    `<div><span class="label">Pass mark</span><b>${passMark} of ${total}</b></div>` +
+    '</div>' +
+    `<div class="rv-act">${primary}</div></div>`;
 }
 
 /** Seconds remaining on the current quiz clock (0 when no timer is running). */
@@ -562,13 +571,35 @@ function open(runMode: QuizMode): void {
   if (!dialog()?.open) dialog()?.showModal();
 }
 
-/** Answer an MCQ/scenario option: lock in, grade, reveal the explanation. */
-function answerOption(optBtn: HTMLElement): void {
+/**
+ * Pick an option (graded runs). Picking only selects; "Check answer" (or
+ * Enter) locks it in. Two steps, as in the design, so a slip of the mouse or a
+ * stray key never costs a question.
+ */
+function pickOption(optBtn: HTMLElement): void {
   const m = modal();
   if (!state || !m) return;
   const q = activeQuestions[index]!;
-  if (q.type === 'card') return;
-  if (outcomes[index] !== undefined) return; // already answered
+  if (q.type === 'card' || outcomes[index] !== undefined) return;
+  picked = Number(optBtn.dataset.quizOpt);
+  m.querySelectorAll<HTMLElement>('[data-quiz-opt]').forEach((btn) => {
+    const on = Number(btn.dataset.quizOpt) === picked;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.classList.toggle('is-picked', on);
+  });
+  m.querySelector<HTMLButtonElement>('[data-quiz-submit]')?.removeAttribute('disabled');
+}
+
+/**
+ * Lock in the picked option (or record "I don't know" when `skip`), then show
+ * the explanation. Moving on is a separate step ("Next question" or Enter).
+ */
+function submitAnswer(skip = false): void {
+  const m = modal();
+  if (!state || !m) return;
+  const q = activeQuestions[index]!;
+  if (q.type === 'card' || outcomes[index] !== undefined) return;
+  if (!skip && picked === null) return;
 
   // A live attempt may have expired while this question sat on screen; honour
   // the deadline before accepting the answer.
@@ -577,31 +608,46 @@ function answerOption(optBtn: HTMLElement): void {
     return;
   }
 
-  const picked = Number(optBtn.dataset.quizOpt);
-  outcomes[index] = picked === q.answer;
+  const right = !skip && picked === q.answer;
+  outcomes[index] = right;
   persistAttempt();
 
-  // Test conditions: briefly mark the chosen option as "picked" (no correct/
-  // wrong colour, no explanation), then advance. The short delay gives tactile
-  // feedback that the click registered without revealing the answer.
-  m.querySelectorAll<HTMLElement>('[data-quiz-opt]').forEach((btn) => {
-    (btn as HTMLButtonElement).disabled = true;
-    if (Number(btn.dataset.quizOpt) === picked) btn.classList.add('is-picked');
+  // Feedback, as in the design: the answer is locked in, the correct option is
+  // marked (and the reader's wrong pick, if any), and the explanation shows
+  // while the idea is still in mind. The clock keeps running.
+  m.querySelectorAll<HTMLButtonElement>('[data-quiz-opt]').forEach((b) => {
+    const k = Number(b.dataset.quizOpt);
+    b.disabled = true;
+    b.classList.toggle('is-correct', k === q.answer);
+    b.classList.toggle('is-wrong', !right && k === picked);
   });
-  window.setTimeout(() => {
-    index += 1;
-    persistAttempt();
-    render();
-  }, 180);
+  const last = index + 1 >= activeQuestions.length;
+  const fb =
+    '<div class="fb" role="status">' +
+    `<b>${right ? 'Correct.' : skip ? 'The answer is marked.' : 'Not quite.'}</b> ${fmt(q.explanation)}` +
+    (q.misconception ? `<div class="mis">${fmt(q.misconception)}</div>` : '') +
+    '</div>';
+  const row = m.querySelector('.ses-b .rv-act');
+  row?.insertAdjacentHTML('beforebegin', fb);
+  if (row) {
+    row.innerHTML =
+      `<button type="button" class="btn pri lg" data-quiz-next>${last ? 'See result' : 'Next question'}` +
+      '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' +
+      '<span class="ses-keys">Enter to continue</span>';
+    row.querySelector<HTMLButtonElement>('[data-quiz-next]')?.focus();
+  }
 }
 
-/** Flip a self-grade card to reveal the model answer and the grade buttons. */
+/** Reveal a card's answer and show the grading buttons. */
 function flipCard(): void {
   const m = modal();
   if (!m) return;
   m.querySelector('[data-quiz-card-answer]')?.removeAttribute('hidden');
-  m.querySelector('[data-quiz-flip]')?.remove();
-  m.querySelector('[data-quiz-grade]')?.removeAttribute('hidden');
+  m.querySelector('[data-quiz-card-hint]')?.remove();
+  m.querySelector('[data-quiz-reveal-row]')?.remove();
+  const grade = m.querySelector<HTMLElement>('[data-quiz-grade]');
+  grade?.removeAttribute('hidden');
+  grade?.querySelector<HTMLButtonElement>('.btn.pri')?.focus();
 }
 
 /** Record a self-grade outcome and advance. */
@@ -617,9 +663,10 @@ function gradeCard(got: boolean): void {
   render();
 }
 
-/** Advance to the next question. */
+/** Advance to the next question (after feedback), persisting a live attempt. */
 function next(): void {
   index += 1;
+  persistAttempt();
   render();
 }
 
@@ -643,7 +690,15 @@ function onClick(event: MouseEvent): void {
   }
   const opt = target.closest<HTMLElement>('[data-quiz-opt]');
   if (opt) {
-    answerOption(opt);
+    pickOption(opt);
+    return;
+  }
+  if (target.closest('[data-quiz-submit]')) {
+    submitAnswer();
+    return;
+  }
+  if (target.closest('[data-quiz-skip]')) {
+    submitAnswer(true);
     return;
   }
   if (target.closest('[data-quiz-next]')) {
@@ -693,9 +748,13 @@ function finishReview(): void {
 }
 
 /**
- * Keyboard answering while the quiz dialog is open: digits 1 to 9 pick the
- * matching option, Enter moves to the next question (or the result), and Space
- * flips a flashcard. Typing in a field is never intercepted.
+ * Keyboard answering while the quiz dialog is open, as in the design:
+ *   - digits pick an option (graded), or grade a revealed card (1 missed,
+ *     2 partly or knew it, 3 knew it);
+ *   - Enter submits the picked option;
+ *   - Space reveals a card's answer.
+ * Typing in a field is never intercepted, and a focused button keeps its own
+ * Enter and Space behaviour.
  */
 function onKeydown(event: KeyboardEvent): void {
   const dlg = dialog();
@@ -703,25 +762,30 @@ function onKeydown(event: KeyboardEvent): void {
   const el = event.target as HTMLElement | null;
   if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
   if (/^[1-9]$/.test(event.key)) {
-    const opts = [...dlg.querySelectorAll<HTMLButtonElement>('[data-quiz-opt]')];
-    const opt = opts[Number(event.key) - 1];
-    if (opt && !opt.disabled) {
+    const n = Number(event.key) - 1;
+    const grades = dlg.querySelector<HTMLElement>('[data-quiz-grade]:not([hidden])');
+    const target = grades
+      ? grades.querySelectorAll<HTMLButtonElement>('[data-quiz-grade-val]')[n]
+      : dlg.querySelectorAll<HTMLButtonElement>('[data-quiz-opt]')[n];
+    if (target && !target.disabled) {
       event.preventDefault();
-      opt.click();
+      target.click();
     }
     return;
   }
-  if (event.key === 'Enter') {
-    const nextBtn = dlg.querySelector<HTMLButtonElement>('[data-quiz-next]');
-    if (nextBtn && !nextBtn.disabled && el?.tagName !== 'BUTTON') {
+  if (event.key === 'Enter' && el?.tagName !== 'BUTTON') {
+    const go =
+      dlg.querySelector<HTMLButtonElement>('[data-quiz-next]') ??
+      dlg.querySelector<HTMLButtonElement>('[data-quiz-submit]');
+    if (go && !go.disabled) {
       event.preventDefault();
-      nextBtn.click();
+      go.click();
     }
     return;
   }
-  if (event.key === ' ') {
+  if (event.key === ' ' && el?.tagName !== 'BUTTON') {
     const flip = dlg.querySelector<HTMLButtonElement>('[data-quiz-flip]');
-    if (flip && el?.tagName !== 'BUTTON') {
+    if (flip) {
       event.preventDefault();
       flip.click();
     }
@@ -771,7 +835,7 @@ function syncBanner(): void {
   const live = !locked ? getAttempt(state.route) : undefined;
   const resuming = !!live && !isExpired(live);
 
-  if (label) label.textContent = locked ? 'Locked' : resuming ? 'Resume quiz' : 'Quiz me';
+  if (label) label.textContent = locked ? 'Locked' : resuming ? 'Resume quiz' : 'Start graded quiz';
   if (arrow) arrow.hidden = locked;
   if (hint) {
     if (locked) {

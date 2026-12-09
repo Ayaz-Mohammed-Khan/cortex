@@ -33,7 +33,11 @@ import { fileURLToPath } from 'node:url';
 
 import GithubSlugger from 'github-slugger';
 
-import { spine, conceptLabel, type Concept, type Step, type Topic } from '../src/data/roadmap.ts';
+import { spine as dsSpine, conceptLabel, type Concept, type Step, type Topic } from '../src/data/roadmap.ts';
+import { mlopsSpine } from '../src/data/roadmap-mlops.ts';
+
+// Audit every subject's roadmap (Data Science, then the planned MLOps subject).
+const spine: Step[] = [...dsSpine, ...mlopsSpine];
 import { matchTopicPrepared, preparePool, type Candidate, type Match } from '../src/lib/syllabus/match.ts';
 import { normalize } from '../src/lib/syllabus/normalize.ts';
 

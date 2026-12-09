@@ -12,16 +12,18 @@
  *     (omitted when the reader prefers reduced motion);
  *   - selecting a node or pill (click, Enter, Space) opens the side panel:
  *     what it covers (concepts deep-linked to their headings), what to know
- *     first, its lessons with status, and the next action. Escape or the
+ *     first, its lessons with status, and the next action (a lesson topic
+ *     also offers "I know this", from `./lesson-actions`). Escape or the
  *     close button dismisses it and returns focus to the map item;
  *   - "Planned topics" hides planned pills; "Only what is due" dims the rest.
  *
  * Bound once on `document`; re-initialised on `astro:page-load`.
  */
-import { isDone, onChange } from '@/lib/progress';
+import { isDone, isKnown, onChange } from '@/lib/progress';
 import { getReview, onReviewChange } from '@/lib/review';
 import { reviewUrl } from '@/lib/review-session';
 import { routeState } from './progress-marks';
+import { knownButtonHtml } from './lesson-actions';
 
 interface Concept {
   text: string;
@@ -136,8 +138,9 @@ function paint(): void {
 }
 
 function statusChip(route: string): string {
-  const [label, colour] = STATUS[routeState(route)]!;
-  return `<span class="status" style="--c:${colour}">${label}</span>`;
+  const st = routeState(route);
+  const [label, colour] = STATUS[st]!;
+  return `<span class="status" style="--c:${colour}">${st === 'done' && isKnown(route) ? 'Known' : label}</span>`;
 }
 
 function conceptList(items: Concept[]): string {
@@ -188,15 +191,19 @@ function renderPanel(id: string): void {
       ${concepts}${prereqList(it)}
       <div class="map-acts">${
         go
-          ? `<a class="btn pri" href="${esc(go)}">${st === 'due' ? 'Review it now' : 'Open lesson'}</a>`
+          ? `<a class="btn pri" href="${esc(go)}">${st === 'due' ? 'Review it now' : 'Open lesson'}</a>${knownButtonHtml(it.href!)}`
           : it.href
             ? `<a class="btn" href="${esc(it.href)}">Open the track</a>`
             : `<a class="btn" href="${esc(data.suggest)}" target="_blank" rel="noopener noreferrer">Ask for this lesson</a>`
       }</div>
       ${live ? '' : '<p class="map-hint">On the syllabus, not written yet. It appears here the moment the lesson is published.</p>'}`;
   }
+  // A store change re-renders the open panel; keep focus on the "I know this"
+  // button when that is what the reader just pressed.
+  const keepKnownFocus = !!document.activeElement?.closest?.('[data-map-side] [data-known-toggle]');
   side.innerHTML = html;
   side.hidden = false;
+  if (keepKnownFocus) side.querySelector<HTMLElement>('[data-known-toggle]:not([hidden])')?.focus();
 }
 
 function select(id: string | null, from?: Element | null): void {

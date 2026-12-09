@@ -5,8 +5,10 @@
  *
  *   - stats (`[data-me-stat]`), the due list (`[data-me-due-list]`, most
  *     overdue first, each row opening that lesson's quiz in review mode), the
- *     14-day "Coming up" chart (`[data-me-upc]`), and recently completed
- *     lessons (`[data-me-recent]`), with their empty states;
+ *     reader's pins (`[data-me-pins]`, newest first, with each lesson's state),
+ *     the 14-day "Coming up" chart (`[data-me-upc]`), and recently completed
+ *     lessons (`[data-me-recent]`, "Known" when completed through "I know
+ *     this"), with their empty states;
  *   - Back up: downloads the whole store as `cortex-backup-YYYY-MM-DD.json`;
  *   - Import: reads a file, shows what it holds next to what this browser
  *     holds, and imports it by merge (nothing lost) or replace, only after
@@ -41,11 +43,12 @@ function readLessons(): Lessons {
 }
 
 function counts(doc: StoreDoc) {
-  const known = (r: string) => r in lessons;
+  const published = (r: string) => r in lessons;
   return {
-    done: doc.progress.filter(known).length,
-    reviews: Object.keys(doc.review).filter(known).length,
+    done: doc.progress.filter(published).length,
+    reviews: Object.keys(doc.review).filter(published).length,
     notes: Object.values(doc.scratchpad).filter((t) => t.trim() !== '').length,
+    pins: (doc.pins ?? []).filter(published).length,
   };
 }
 
@@ -118,6 +121,34 @@ function paint(): void {
     if (upCap) upCap.textContent = sum ? `${plural(sum, 'review')} in the next 14 days` : 'Nothing scheduled in the next 14 days';
   }
 
+  const known = new Set(doc.known ?? []);
+
+  // Pinned: the reader's bookmarks, newest first, each with its state.
+  const pinsEl = $('[data-me-pins]');
+  if (pinsEl) {
+    const done = new Set(doc.progress);
+    const rows = (doc.pins ?? []).filter((r) => r in lessons);
+    pinsEl.innerHTML = rows
+      .map((r) => {
+        const l = lessons[r]!;
+        const it = doc.review[r];
+        const [ck, label] =
+          it && it.due <= now
+            ? ['due', 'Review due']
+            : known.has(r)
+              ? ['on', 'Known']
+              : done.has(r)
+                ? ['on', 'Completed']
+                : ['', 'Not started'];
+        return `<li><a href="${esc(r)}"><span class="ck ${ck}" aria-hidden="true"></span><span class="ti">${esc(l.name)}</span><span class="when" style="color:var(--c-fg-3)">${label}</span><span class="su">${esc(l.track)}</span></a></li>`;
+      })
+      .join('');
+    const pe = $('[data-me-pins-empty]');
+    if (pe) pe.hidden = rows.length > 0;
+    const pc = $('[data-me-pins-cap]');
+    if (pc) pc.textContent = rows.length ? plural(rows.length, 'lesson') : 'Your bookmarks';
+  }
+
   // Recently completed.
   const recent = $('[data-me-recent]');
   if (recent) {
@@ -130,7 +161,9 @@ function paint(): void {
       .map(({ r, at }) => {
         const l = lessons[r]!;
         const d = at ? new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
-        return `<li><a href="${esc(r)}"><span class="ck on" aria-hidden="true"></span><span class="ti">${esc(l.name)}</span><span class="when" style="color:var(--c-fg-3)">${d}</span><span class="su">${esc(l.track)}</span></a></li>`;
+        // Completed through "I know this" reads "Known · 9 Dec".
+        const when = known.has(r) ? (d ? `Known · ${d}` : 'Known') : d;
+        return `<li><a href="${esc(r)}"><span class="ck on" aria-hidden="true"></span><span class="ti">${esc(l.name)}</span><span class="when" style="color:var(--c-fg-3)">${when}</span><span class="su">${esc(l.track)}</span></a></li>`;
       })
       .join('');
     const re = $('[data-me-recent-empty]');
@@ -185,6 +218,7 @@ function openImport(file: File): void {
         [
           ['Completed lessons', here.done, there.done],
           ['Review schedules', here.reviews, there.reviews],
+          ['Pinned lessons', here.pins, there.pins],
           ['Notes', here.notes, there.notes],
         ] as const
       )

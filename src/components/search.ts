@@ -20,6 +20,7 @@
  */
 
 import { capResults, MAX_SEARCH_RESULTS } from '@/lib/search';
+import { pinnedRoutes } from '@/lib/pins';
 
 /** One matched SECTION of a page. Pagefind groups matches by heading and gives
  *  each group a `title` (the heading text), a `url` that already carries the
@@ -284,68 +285,96 @@ function withPhraseFlag(url: string, isPhrase: boolean, phrase: string): string 
   return `${base}${sep}phrase=${encodeURIComponent(phrase)}${hash}`;
 }
 
-/** Render one matched SECTION row: the heading text, linking to its anchor. */
-function renderSection(sub: PagefindSubResult, isPhrase: boolean, phrase: string): string {
+const ICON_LESSON =
+  '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5A.5.5 0 0 1 6.5 20V4a.5.5 0 0 1 .5-.5z"/><path d="M14 3.5V8h4"/><path d="M9.5 12.5h5M9.5 16h5"/></svg>';
+const ICON_HEADING =
+  '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/></svg>';
+
+/** Headings shown across all lessons, as in the design's "Headings" group. */
+const MAX_HEADINGS = 8;
+
+/**
+ * One matched HEADING row (the design's palette item): the heading text,
+ * linking to its anchor, with "in <lesson>" as the sub-line.
+ */
+function renderSection(sub: PagefindSubResult, isPhrase: boolean, phrase: string, lesson: string): string {
   return `
-    <li>
-      <a href="${escapeHtml(withPhraseFlag(sub.url, isPhrase, phrase))}"
-         class="group/sec flex items-center gap-2 rounded-md py-1 pl-3 pr-2 text-sm text-gray-600 transition-colors hover:bg-gray-100 hover:text-accent-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-accent-300">
-        <svg class="h-3 w-3 shrink-0 text-gray-400 group-hover/sec:text-accent-500 dark:text-gray-500" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M7 4l6 6-6 6" />
-        </svg>
-        <span class="min-w-0 flex-1 truncate">${escapeHtml(sectionLabel(sub))}</span>
+    <li class="pal-head">
+      <a href="${escapeHtml(withPhraseFlag(sub.url, isPhrase, phrase))}" class="pal-it" data-pal-item role="option" aria-selected="false">
+        ${ICON_HEADING}
+        <span class="tx"><span class="ti">${escapeHtml(sectionLabel(sub))}</span><span class="su"><span class="sw"></span>in ${escapeHtml(lesson)}</span></span>
+        <span class="kind">Heading</span>
       </a>
     </li>`;
 }
 
 /**
- * Option C: each result is a NOTE with its title, category, a match-count pill,
- * and a list of the sections where the term appears (each linking to that
- * section's anchor). The raw match text is no longer shown; the reader picks a
- * section and the note itself highlights the hits (unchanged).
+ * Results in the design's two groups: LESSONS (icon, title, track as the
+ * sub-line, match count on the right) and then HEADINGS (each matched heading,
+ * linking to its anchor, "in <lesson>" beneath). Headings follow the lessons'
+ * ranking, up to {@link MAX_HEADINGS}. The destination page then highlights the
+ * hits (`search-highlight`). Group labels are list items with
+ * `role="presentation"`, so each lesson stays one `.pal-note` row.
  */
 function renderResults(notes: RankedNote[], query: string): void {
   const list = document.querySelector<HTMLElement>('[data-search-results]');
   if (!list) return;
-  list.innerHTML = notes
+  const headings: string[] = [];
+  const lessons = notes
     .map((note) => {
       const item = note.data;
       const displayName = item.meta.displayName ?? item.meta.title ?? item.url;
       const categoryPath = item.meta.categoryPath ?? '';
-      const noteHref = withPhraseFlag(
-        item.sub_results?.[0]?.url ?? item.url,
-        note.isPhraseMatch,
-        query,
-      );
+      const noteHref = withPhraseFlag(item.sub_results?.[0]?.url ?? item.url, note.isPhraseMatch, query);
 
-      // Drop the intro sub-result that merely echoes the note title: it adds no
-      // navigational value beyond the title row already shown above.
+      // Drop the intro sub-result that merely echoes the lesson title: it adds
+      // no navigational value beyond the lesson row itself.
       const subs = (item.sub_results ?? []).filter(
         (sub) => sectionLabel(sub).toLowerCase() !== displayName.trim().toLowerCase(),
       );
-      const shown = subs.slice(0, MAX_SECTIONS_PER_NOTE);
-      const extra = subs.length - shown.length;
-
-      const sectionsHtml = shown
-        .map((sub) => renderSection(sub, note.isPhraseMatch, query))
-        .join('');
-      const moreHtml =
-        extra > 0
-          ? `<li class="py-1 pl-3 pr-2 text-xs text-gray-400 dark:text-gray-500">+${extra} more section${extra === 1 ? '' : 's'}</li>`
-          : '';
+      for (const sub of subs.slice(0, MAX_SECTIONS_PER_NOTE)) {
+        if (headings.length < MAX_HEADINGS) headings.push(renderSection(sub, note.isPhraseMatch, query, displayName));
+      }
 
       return `
-        <li class="rounded-lg px-1 py-1">
-          <a href="${escapeHtml(noteHref)}"
-             class="flex items-baseline gap-2 rounded-md px-3 py-2 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-600 dark:hover:bg-gray-800">
-            <span class="min-w-0 flex-1 font-medium text-gray-900 dark:text-gray-100">${escapeHtml(displayName)}</span>
-            <span class="shrink-0 rounded-full bg-accent-100 px-2 py-0.5 text-[0.7rem] font-semibold text-accent-700 dark:bg-accent-500/15 dark:text-accent-300">${escapeHtml(matchCountLabel(note))}</span>
+        <li class="pal-note">
+          <a href="${escapeHtml(noteHref)}" class="pal-it" data-pal-item role="option" aria-selected="false">
+            ${ICON_LESSON}
+            <span class="tx">
+              <span class="ti">${escapeHtml(displayName)}</span>
+              ${categoryPath ? `<span class="su"><span class="sw"></span>${escapeHtml(categoryPath)}</span>` : ''}
+            </span>
+            <span class="kind">${escapeHtml(matchCountLabel(note))}</span>
           </a>
-          ${categoryPath ? `<p class="px-3 text-xs text-gray-500 dark:text-gray-400">${escapeHtml(categoryPath)}</p>` : ''}
-          ${sectionsHtml ? `<ul class="mt-1 space-y-0.5 border-l border-gray-100 pl-3 dark:border-white/5">${sectionsHtml}${moreHtml}</ul>` : ''}
         </li>`;
     })
     .join('');
+  list.innerHTML =
+    '<li class="pal-g pal-g-lessons" role="presentation">Lessons</li>' +
+    lessons +
+    (headings.length ? '<li class="pal-g pal-g-heads" role="presentation">Headings</li>' + headings.join('') : '');
+  select(0);
+}
+/** Show the "Jump to" list while the query is short, and hide it otherwise. */
+function showMode(mode: 'jump' | 'results' | 'none'): void {
+  const jump = document.querySelector<HTMLElement>('[data-search-jump]');
+  if (jump) jump.hidden = mode !== 'jump';
+  if (mode === 'jump') select(0);
+}
+
+/** The visible, selectable rows in order (hidden scopes are skipped). */
+function items(): HTMLElement[] {
+  const dlg = dialog() ?? document;
+  return [...dlg.querySelectorAll<HTMLElement>('[data-pal-item]')].filter((el) => el.getClientRects().length > 0);
+}
+
+/** Mark row `i` as the active option, as in the design (arrow keys and hover). */
+function select(i: number): void {
+  const all = items();
+  if (all.length === 0) return;
+  const k = Math.max(0, Math.min(all.length - 1, i));
+  all.forEach((el, n) => el.setAttribute('aria-selected', String(n === k)));
+  all[k]?.scrollIntoView({ block: 'nearest' });
 }
 
 async function runSearch(query: string): Promise<void> {
@@ -354,6 +383,7 @@ async function runSearch(query: string): Promise<void> {
   if (trimmed.length < MIN_QUERY_LENGTH) {
     clearResults();
     setStatus(`Type at least ${MIN_QUERY_LENGTH} characters to search.`);
+    showMode('jump');
     return;
   }
 
@@ -361,6 +391,7 @@ async function runSearch(query: string): Promise<void> {
   if (!pf) {
     clearResults();
     setStatus('Search is unavailable. It works on the built site.');
+    showMode('none');
     return;
   }
 
@@ -402,14 +433,63 @@ async function runSearch(query: string): Promise<void> {
   if (notes.length === 0) {
     clearResults();
     setStatus(`No results found for "${trimmed}".`);
+    showMode('none');
     return;
   }
 
+  showMode('results');
   renderResults(notes, trimmed);
   const shown = notes.length;
   const suffix = shown > MAX_SEARCH_RESULTS ? ` (showing top ${MAX_SEARCH_RESULTS})` : '';
   // Each result is a note now, so count notes rather than "results".
   setStatus(`${shown} note${shown === 1 ? '' : 's'} matched${suffix}.`);
+}
+
+type LessonIndex = Record<string, { name: string; track: string }>;
+let lessonIndex: Promise<LessonIndex> | null = null;
+
+/** `/lessons.json` (route -> name and track), fetched once, and only for pins. */
+function loadLessonIndex(): Promise<LessonIndex> {
+  lessonIndex ??= fetch('/lessons.json')
+    .then((r) => (r.ok ? (r.json() as Promise<LessonIndex>) : Promise.reject(new Error(String(r.status)))))
+    .catch(() => {
+      lessonIndex = null; // try again next time the palette opens
+      return {};
+    });
+  return lessonIndex;
+}
+
+const ICON_PIN =
+  '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 5 3.5 3.5v1.5h-11v-1.5L10 9z"/><path d="M12 14v6"/></svg>';
+const MAX_PINS = 6;
+
+/**
+ * The design's "Pinned" group above "Jump to": the reader's pins, newest
+ * first, named from the lesson index. Routes no longer published are skipped,
+ * and the group stays hidden when nothing is pinned.
+ */
+async function renderPins(): Promise<void> {
+  const box = document.querySelector<HTMLElement>('[data-search-pins]');
+  const list = box?.querySelector<HTMLElement>('[data-search-pins-list]');
+  if (!box || !list) return;
+  const pins = pinnedRoutes();
+  if (pins.length === 0) {
+    box.hidden = true;
+    list.innerHTML = '';
+    return;
+  }
+  const index = await loadLessonIndex();
+  const rows = pins
+    .filter((r) => index[r])
+    .slice(0, MAX_PINS)
+    .map((r) => {
+      const l = index[r]!;
+      return `<li><a class="pal-it" href="${escapeHtml(r)}" data-pal-item role="option" aria-selected="false">${ICON_PIN}<span class="tx"><span class="ti">${escapeHtml(l.name)}</span>${l.track ? `<span class="su"><span class="sw"></span>${escapeHtml(l.track)}</span>` : ''}</span><span class="kind">Lesson</span></a></li>`;
+    });
+  list.innerHTML = rows.join('');
+  box.hidden = rows.length === 0;
+  const jump = document.querySelector<HTMLElement>('[data-search-jump]');
+  if (jump && !jump.hidden) select(0);
 }
 
 function openDialog(): void {
@@ -418,6 +498,8 @@ function openDialog(): void {
   if (!dlg.open) dlg.showModal();
   const input = dlg.querySelector<HTMLInputElement>('[data-search-input]');
   input?.focus();
+  if (!input?.value.trim()) showMode('jump');
+  void renderPins();
   // Warm the index so the first keystroke is responsive.
   void loadPagefind();
 }
@@ -431,7 +513,24 @@ function onClick(event: MouseEvent): void {
   }
   if (target.closest('[data-search-close]')) {
     dialog()?.close();
+    return;
   }
+  // Scope chips, as in the design: All, Lessons, or Headings.
+  const scope = target.closest<HTMLElement>('[data-search-scope]');
+  if (scope) {
+    const dlg = dialog();
+    if (dlg) dlg.dataset.scope = scope.dataset.searchScope ?? 'all';
+    dlg?.querySelectorAll('[data-search-scope]').forEach((b) => b.setAttribute('aria-pressed', String(b === scope)));
+    select(0);
+    dlg?.querySelector<HTMLInputElement>('[data-search-input]')?.focus();
+  }
+}
+
+/** Hovering a row makes it the active option, so arrows continue from there. */
+function onPointerMove(event: PointerEvent): void {
+  const row = (event.target as Element | null)?.closest?.<HTMLElement>('[data-pal-item]');
+  if (!row || row.getAttribute('aria-selected') === 'true') return;
+  select(items().indexOf(row));
 }
 
 function onInput(event: Event): void {
@@ -447,9 +546,29 @@ function onKeydown(event: KeyboardEvent): void {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
     openDialog();
+    return;
+  }
+  // Inside the open dialog: arrows move the active row, Enter opens it.
+  const dlg = dialog();
+  if (!dlg?.open) return;
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    const all = items();
+    if (all.length === 0) return;
+    event.preventDefault();
+    const cur = all.findIndex((el) => el.getAttribute('aria-selected') === 'true');
+    select(cur + (event.key === 'ArrowDown' ? 1 : -1));
+    return;
+  }
+  if (event.key === 'Enter' && (event.target as Element | null)?.closest?.('[data-search-input]')) {
+    const active = items().find((el) => el.getAttribute('aria-selected') === 'true');
+    if (active instanceof HTMLAnchorElement) {
+      event.preventDefault();
+      active.click();
+    }
   }
 }
 
 document.addEventListener('click', onClick);
 document.addEventListener('input', onInput);
 document.addEventListener('keydown', onKeydown);
+document.addEventListener('pointermove', onPointerMove);

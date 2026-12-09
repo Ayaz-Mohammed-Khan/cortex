@@ -4,7 +4,8 @@
  *
  * Header, top to bottom: a kicker placing the lesson in its subject (part,
  * phase, track, "lesson i of n"), the title, a status bar (completion state
- * from the reader's store, Test yourself, In the graph), the optional one-line
+ * from the reader's store, Test yourself, the "I know this" and "Pin" toggles
+ * of `./lesson-actions`, In the graph), the optional one-line
  * intuition (`summary` frontmatter), a facts row (track, level, reading time,
  * recall), "Before you start" (each prerequisite with its completion state),
  * and the optional "What you will be able to do" list (`objectives`).
@@ -52,6 +53,8 @@ interface Props {
   objectives?: string[];
   /** Pre-filled "Report an error" issue URL. */
   reportUrl?: string;
+  /** Number of main (h2) sections, for the reading-position dots. */
+  sections?: number;
 }
 
 const {
@@ -69,7 +72,13 @@ const {
   summary,
   objectives = [],
   reportUrl,
+  sections = 0,
 } = Astro.props;
+
+// The design's lesson-end block previews one real question from the bank:
+// the first multiple-choice one, shown as an example (not answerable here).
+const preview = quiz?.questions.find((q) => q.type !== 'card' && !q.question.includes('$')) ?? null;
+const previewText = (s: string) => s.replace(/`([^`]+)`/g, '$1');
 
 // Size of the whole question POOL. Zero means no quiz block is shown.
 const quizPool = quiz?.questions.length ?? 0;
@@ -107,10 +116,18 @@ const graphHref = `/graph?focus=${encodeURIComponent(route)}`;
   {categoryPath && <span class="sr-only-c" data-pagefind-meta="categoryPath">{categoryPath}</span>}
 
   <div class="lstat" data-pagefind-ignore>
-    <span class="lstat-st" data-lesson-status data-route={route} data-has-quiz={quizPool > 0 ? 'true' : undefined}>
-      <span class="ck" data-lesson-status-box aria-hidden="true"></span>
-      <span class="label" data-lesson-status-text>{quizPool > 0 ? 'Not completed yet' : 'Lesson'}</span>
-    </span>
+    <div class="lstat-top">
+      <span class="lstat-st" data-lesson-status data-route={route} data-has-quiz={quizPool > 0 ? 'true' : undefined}>
+        <span class="ck" data-lesson-status-box aria-hidden="true"></span>
+        <span class="label" data-lesson-status-text>{quizPool > 0 ? 'Not completed yet' : 'Lesson'}</span>
+        <span class="label lstat-read" data-read-count hidden></span>
+      </span>
+      {sections > 0 && (
+        <span class="cp-dots" data-read-dots aria-hidden="true">
+          {Array.from({ length: sections }, () => <i></i>)}
+        </span>
+      )}
+    </div>
     <span class="lstat-acts">
       {quizPool > 0 && (
         <button type="button" class="btn pri sm" data-quiz-start="quiz">
@@ -118,6 +135,15 @@ const graphHref = `/graph?focus=${encodeURIComponent(route)}`;
           Test yourself
         </button>
       )}
+      {/* Toggles painted from the reader's store by ./lesson-actions. */}
+      <button type="button" class="btn sm known-btn" data-known-toggle data-route={route} aria-pressed="false">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="m8.4 12.3 2.4 2.4 4.8-5.2"></path></svg>
+        I know this
+      </button>
+      <button type="button" class="btn sm pin-btn" data-pin-toggle data-route={route} aria-pressed="false">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 5 3.5 3.5v1.5h-11v-1.5L10 9z"></path><path d="M12 14v6"></path></svg>
+        Pin
+      </button>
       <a class="btn sm" href={graphHref}>
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="2.2"></circle><circle cx="17.5" cy="5.5" r="2.2"></circle><circle cx="15" cy="17.5" r="2.2"></circle><path d="M8.1 7.7 13.4 16M8.2 6.6l7.1-.8M16.9 7.6l-1.4 7.7"></path></svg>
         In the graph
@@ -187,41 +213,50 @@ const graphHref = `/graph?focus=${encodeURIComponent(route)}`;
         <b>Test yourself</b>
         <span class="label qz-meta">{quizPool} questions · {quizCount} per attempt · about {quizMinutes} min</span>
       </div>
-      <p class="qz-p">
-        The graded quiz draws a fresh mix of {quizCount} questions against a strict clock. Score {quizPassMark} or more to complete the lesson; a miss locks it until its review comes due. Flashcards are untimed practice over the whole bank.
-      </p>
+      {preview && preview.type !== 'card' && (
+        <div class="qz-b">
+          <p class="label qz-eg">An example from the bank</p>
+          <p class="qz-q">{previewText(preview.question)}</p>
+          <ol class="qz-prev" aria-label="Example answer options">
+            {preview.options.map((o, k) => (
+              <li><span class="quiz-mk" aria-hidden="true">{k + 1}</span><span>{previewText(o)}</span></li>
+            ))}
+          </ol>
+        </div>
+      )}
       <div class="qz-f">
         <button type="button" data-quiz-start="quiz" data-quiz-cta class="btn pri">
-          <span data-quiz-cta-label>Quiz me</span>
+          <span data-quiz-cta-label>Start graded quiz</span>
           <span data-quiz-cta-arrow aria-hidden="true">→</span>
         </button>
         <button type="button" data-quiz-start="flashcards" class="btn">Flashcards</button>
-        <span class="label qz-keys">Keys 1 to 4 answer · Enter continues</span>
+        <span class="label qz-keys">Keys 1 to 4, then Enter</span>
       </div>
+      <p class="qz-note">
+        A fresh mix of {quizCount} questions against the clock. Score {quizPassMark} or more to complete the lesson; a miss locks the quiz until its review comes due. Flashcards are untimed practice over the whole bank.
+      </p>
       <p data-quiz-lock-hint class="qz-lock" hidden></p>
     </section>
   )}
-
-  <div class="np" data-note-progress data-route={route} data-requires-quiz={quizPool > 0 ? 'true' : undefined} data-pagefind-ignore>
-    <p data-note-progress-heading class="label">{quizPool > 0 ? 'Completion' : 'Finished this lesson?'}</p>
-    <button type="button" data-note-progress-input aria-pressed="false" class="note-progress-btn btn">
-      <span data-note-progress-icon aria-hidden="true" class="np-ic"></span>
-      <span data-note-progress-label>Mark as complete</span>
-    </button>
-    {quizPool > 0 && (
-      <p data-note-progress-hint class="np-hint" hidden>
-        Score at least {quizPassMark} of {quizCount} on the quiz above to complete this lesson.
-      </p>
-    )}
-  </div>
-
+  {quizPool === 0 && (
+    <div class="np" data-note-progress data-route={route} data-pagefind-ignore>
+      <p data-note-progress-heading class="label">Finished this lesson?</p>
+      <button type="button" data-note-progress-input aria-pressed="false" class="note-progress-btn btn">
+        <span data-note-progress-icon aria-hidden="true" class="np-ic"></span>
+        <span data-note-progress-label>Mark as complete</span>
+      </button>
+    </div>
+  )}
   <section class="scratchpad mynotes" data-scratchpad data-route={route} aria-label="Your notes for this topic" data-pagefind-ignore>
     <div class="mn-h">
       <label for="scratchpad-input">
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
         Your notes
       </label>
-      <span data-scratchpad-status class="scratchpad-status" aria-live="polite"></span>
+      <span class="mn-meta">
+        <span data-scratchpad-status class="scratchpad-status" aria-live="polite"></span>
+        <span class="label">Private · saved in this browser · never uploaded</span>
+      </span>
     </div>
     <textarea
       id="scratchpad-input"
@@ -230,9 +265,7 @@ const graphHref = `/graph?focus=${encodeURIComponent(route)}`;
       placeholder="Write the idea in your own words. Writing it is a small act of recall."
       class="scratchpad-input"
     ></textarea>
-    <p class="label mn-f">Private · saved in this browser · never uploaded</p>
   </section>
-
   {reportUrl && (
     <p class="lesson-report" data-pagefind-ignore>
       <a href={reportUrl} target="_blank" rel="noopener noreferrer">Spotted a mistake? Report an error in this lesson</a>
@@ -307,4 +340,5 @@ const graphHref = `/graph?focus=${encodeURIComponent(route)}`;
   import './quiz';
   import './scratchpad';
   import './lesson-status';
+  import './lesson-actions';
 </script>

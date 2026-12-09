@@ -37,14 +37,18 @@ your recall all stay in sync automatically.
 
 ### The learning path
 
-- 🗺️ **Interactive roadmap** (`/roadmap`). A **Simple** view shows the phases at
-  a glance; a **Detailed** view lays out every sub-topic on a dependency spine.
-  Click any node for its concept list, prerequisites, and links.
+- 🗺️ **Subjects, tracks, and a map.** Each subject has a curriculum page
+  (`/data-science`) with every track in study order, and a **Map**
+  (`/data-science/map`) that draws the whole syllabus on one spine. Select any
+  track or topic for what it covers, what to know first, and its lessons.
+  Planned subjects with a syllabus (MLOps) get the same pages. The old
+  `/roadmap` URL redirects to the subject page.
 - 🔗 **Automatic deep-linking.** A subject-agnostic matcher connects syllabus
   bullets to real note headings, so a topic deep-links to the right section with
   no manual wiring. Run `npm run audit:syllabus` for a coverage and gap report.
-- 🎯 **Tiers and prerequisites.** The map marks core vs. optional topics and
-  reads one shared prerequisite source, so the order never contradicts itself.
+- 🎯 **Prerequisites from one source**, so the order never contradicts itself.
+- 🕸️ **Graph of ideas** (`/graph`): every lesson and every link between them,
+  draggable, including the lessons other notes link to that are not written yet.
 
 ### The notes
 
@@ -68,9 +72,18 @@ your recall all stay in sync automatically.
   each topic right before you'd forget it.
 - 📚 **Cumulative recall.** Weekly and monthly sessions interleave everything
   you've covered across notes, not one topic at a time.
-- 📈 **Progress tracking** across the roadmap and notes, with a filling meter.
+- 📈 **Progress tracking** across the map, the tracks, and the notes, with a
+  reading position that resumes where you left off.
+- ⏭️ **"I know this".** Already familiar with a lesson? Mark it known and it
+  counts as complete without the quiz (undo any time; passing the quiz later
+  makes it an ordinary completion).
+- 📌 **Pins.** Bookmark the lessons you keep coming back to; they sit at the top
+  of search and on My learning.
 - 🗒️ **Per-note scratchpad.** A private notepad on every page; writing a topic in
   your own words is a small act of recall. Autosaves locally.
+- 🤖 **Readable by your agent.** `/llms.txt` indexes every lesson, every lesson
+  has a Markdown copy at its URL plus `.md`, and `/llms-full.txt` holds the whole
+  course, so a coding agent can quiz you or plan your week.
 
 ### Yours, and polished
 
@@ -165,9 +178,10 @@ There is no manual deploy step.
 ```
 content/            the Markdown notes + per-note quiz banks (the source of truth)
 src/
-├─ pages/           routes: index.astro (landing page), /roadmap, note pages
-├─ components/      layout, nav, the roadmap graph island, quiz/recall/theme islands
-├─ data/roadmap.ts  the roadmap syllabus (auditable data)
+├─ pages/           routes: home, subject pages and maps, lessons and tracks,
+│                   My learning, graph, log, and the agent files (llms.txt, .md copies)
+├─ components/      layout, nav, the map/graph/search/quiz/recall/theme islands
+├─ data/            roadmap.ts and roadmap-mlops.ts (syllabus data), subjects, prerequisites
 ├─ lib/
 │  ├─ ingest/       turns the content folder into an ordered nav tree
 │  ├─ markdown/     remark/rehype plugins: callouts, wikilinks, math, blockrefs
@@ -179,6 +193,8 @@ src/
 │  └─ *.ts          progress, scratchpad, search, toc, seo, theme, section
 └─ styles/
 scripts/            content sync, note scaffolder, syllabus/prereq/quiz validators
+ASSETS/             figure tools: matplotlib figures and HTML schematics, each
+                    checked (and safely repaired) before it is written
 ```
 
 ## Contributing

@@ -45,7 +45,7 @@ export const STORE_CHANGE_EVENT = 'cortex:store-change';
 const LEGACY_PROGRESS_KEY = 'cortex:progress';
 
 /** Current schema version. Bump when {@link StoreDoc}'s shape changes. */
-export const SCHEMA_VERSION = 4 as const;
+export const SCHEMA_VERSION = 5 as const;
 
 /**
  * In-memory cache of the parsed document.
@@ -177,6 +177,26 @@ export interface StoreDoc {
    * monthly sweep only once this is `0` or at least 30 days in the past.
    */
   recallMonthlyDone: number;
+  /**
+   * Lessons the reader pinned, newest first. Added by version 5. Private
+   * bookmarks: shown at the top of search and on My learning. Optional in the
+   * type so documents built by older code still type-check; `migrate` and
+   * `save` always fill it.
+   */
+  pins?: string[];
+  /**
+   * Lessons the reader marked as already known (completed without the quiz).
+   * Added by version 5. Such a route is also in `progress`; this slice only
+   * lets the UI say "Marked as known" rather than "Completed", and undo it.
+   */
+  known?: string[];
+  /**
+   * Per lesson route, the most main sections (h2) the reader has scrolled
+   * past on any visit. Added by version 5. Drives the lesson header's reading
+   * dots and "N of M sections read", so they resume where the reader got to.
+   * It only ever grows; it never affects completion.
+   */
+  sectionsRead?: Record<string, number>;
 }
 
 /** A fresh, empty document at the current version. */
@@ -190,6 +210,9 @@ function emptyDoc(): StoreDoc {
     completedAt: {},
     recallWeeklyDone: [],
     recallMonthlyDone: 0,
+    pins: [],
+    known: [],
+    sectionsRead: {},
   };
 }
 
@@ -214,6 +237,9 @@ function cloneDoc(doc: StoreDoc): StoreDoc {
     completedAt: { ...doc.completedAt },
     recallWeeklyDone: [...doc.recallWeeklyDone],
     recallMonthlyDone: doc.recallMonthlyDone,
+    pins: [...(doc.pins ?? [])],
+    known: [...(doc.known ?? [])],
+    sectionsRead: { ...(doc.sectionsRead ?? {}) },
   };
 }
 
@@ -369,6 +395,9 @@ export function migrate(raw: unknown): StoreDoc {
     completedAt: toNumberRecord(raw.completedAt),
     recallWeeklyDone: toNumberArray(raw.recallWeeklyDone),
     recallMonthlyDone: num(raw.recallMonthlyDone, 0),
+    pins: toStringArray(raw.pins),
+    known: toStringArray(raw.known),
+    sectionsRead: toNumberRecord(raw.sectionsRead),
   };
   return doc;
 }
@@ -428,6 +457,9 @@ export function save(doc: StoreDoc): void {
     completedAt: doc.completedAt,
     recallWeeklyDone: [...new Set(doc.recallWeeklyDone)],
     recallMonthlyDone: doc.recallMonthlyDone,
+    pins: [...new Set(doc.pins ?? [])],
+    known: [...new Set(doc.known ?? [])],
+    sectionsRead: doc.sectionsRead ?? {},
   };
   // Refresh the in-memory cache so subsequent reads in this tab are instant and
   // consistent with what we just wrote, even if persistence below fails.
@@ -519,9 +551,15 @@ export function parseBackup(json: string): StoreDoc | null {
  *   attempts          the current device's in-progress attempts only (a
  *                     timed attempt belongs to the device that started it);
  *   recallWeeklyDone  union of finished weekly cycles;
- *   recallMonthlyDone the later monthly sweep.
+ *   recallMonthlyDone the later monthly sweep;
+ *   pins, known       united (this browser's pins first);
+ *   sectionsRead      per route, the furthest either side reached.
  */
 export function mergeDocs(current: StoreDoc, incoming: StoreDoc): StoreDoc {
+  const sectionsRead: Record<string, number> = { ...(incoming.sectionsRead ?? {}) };
+  for (const [route, n] of Object.entries(current.sectionsRead ?? {})) {
+    sectionsRead[route] = Math.max(n, sectionsRead[route] ?? 0);
+  }
   const review: Record<string, ReviewItem> = { ...incoming.review };
   for (const [route, item] of Object.entries(current.review)) {
     const other = review[route];
@@ -545,6 +583,9 @@ export function mergeDocs(current: StoreDoc, incoming: StoreDoc): StoreDoc {
     completedAt,
     recallWeeklyDone: [...new Set([...current.recallWeeklyDone, ...incoming.recallWeeklyDone])],
     recallMonthlyDone: Math.max(current.recallMonthlyDone, incoming.recallMonthlyDone),
+    pins: [...new Set([...(current.pins ?? []), ...(incoming.pins ?? [])])],
+    known: [...new Set([...(current.known ?? []), ...(incoming.known ?? [])])],
+    sectionsRead,
   };
 }
 

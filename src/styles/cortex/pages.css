@@ -966,13 +966,17 @@ a.tile:hover .ar {
 .map[data-due-only] .mp-node:not(.has-due) {
   opacity: 0.28;
 }
+/* Fixed to the viewport (under the 56px header), not to the top of the map:
+   the map is several screens tall, so a panel pinned to the map's top edge
+   opened off-screen for any pill further down. */
 .map-side {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 3;
+  position: fixed;
+  top: 72px;
+  right: 24px;
+  z-index: 40;
   width: 330px;
-  max-height: calc(100% - 32px);
+  /* Ends above the back-to-top button in the bottom-right corner. */
+  max-height: calc(100vh - 160px);
   overflow: auto;
   padding: 18px;
   border: 1px solid var(--c-line-2);
@@ -1053,6 +1057,28 @@ a.tile:hover .ar {
 }
 .mp-ti.long {
   font-size: 13px;
+}
+.mp-lv {
+  fill: var(--lv);
+}
+/* Level filter buttons carry their level's colour as a small dot. */
+.seg [data-cat-level='beginner']::before,
+.seg [data-cat-level='intermediate']::before,
+.seg [data-cat-level='advanced']::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lv);
+}
+.seg [data-cat-level='beginner'] {
+  --lv: var(--lv-1);
+}
+.seg [data-cat-level='intermediate'] {
+  --lv: var(--lv-2);
+}
+.seg [data-cat-level='advanced'] {
+  --lv: var(--lv-3);
 }
 .mp-node .mp-ring-done,
 .mp-node .mp-tick {

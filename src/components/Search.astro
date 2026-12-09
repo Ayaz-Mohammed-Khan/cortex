@@ -8,7 +8,20 @@
  * rendering, keyboard handling) works unchanged. Extra compact triggers (the
  * mobile search icon) are bare `[data-search-open]` buttons elsewhere; there
  * is exactly ONE dialog per document.
+ *
+ * The dialog follows the approved palette design: scope chips (All, Lessons,
+ * Headings), the reader's "Pinned" lessons and a "Jump to" list of views while
+ * the query is short, one row per lesson with its headings beneath, arrow keys
+ * to move and Enter to open, and the live status in the footer.
  */
+const JUMP: [string, string, string][] = [
+  ['Home', '/', '<path d="M4 11.5 12 5l8 6.5V20h-5v-5H9v5H4z"/>'],
+  ['Data Science', '/data-science', '<path d="m9 4-5 2v14l5-2 6 2 5-2V4l-5 2z"/><path d="M9 4v14M15 6v14"/>'],
+  ['Every lesson', '/notes', '<path d="M5 4v16M9.5 4v16"/><path d="m14 5 4.5 14.5"/>'],
+  ['Graph of ideas', '/graph', '<circle cx="6" cy="7" r="2.2"/><circle cx="17.5" cy="5.5" r="2.2"/><circle cx="15" cy="17.5" r="2.2"/><path d="M8.1 7.7 13.4 16M8.2 6.6l7.1-.8M16.9 7.6l-1.4 7.7"/>'],
+  ['My learning', '/me', '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.5v4h-4"/>'],
+  ['Learning log', '/log', '<path d="M4 4v16h16"/><path d="M8.5 15.5v-3M13 15.5V8M17.5 15.5v-5"/>'],
+];
 ---
 
 <button
@@ -23,7 +36,7 @@
   <kbd class="kbd">Ctrl K</kbd>
 </button>
 
-<dialog data-search-dialog aria-label="Search lessons" class="srch-dialog">
+<dialog data-search-dialog data-scope="all" aria-label="Search lessons" class="srch-dialog">
   <div class="srch-in">
     <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m20 20-4.2-4.2"></path></svg>
     <input
@@ -36,14 +49,37 @@
     />
     <button type="button" data-search-close aria-label="Close search" class="kbd srch-close">Esc</button>
   </div>
-  <p data-search-status role="status" aria-live="polite" class="srch-status">
-    Type at least 2 characters to search.
-  </p>
-  <ul data-search-results class="srch-results"></ul>
-  <div class="srch-foot" aria-hidden="true">
-    <span><span class="kbd">&uarr;</span> <span class="kbd">&darr;</span> to move</span>
-    <span><span class="kbd">Enter</span> to open</span>
-    <span class="srch-by">Offline search by Pagefind</span>
+  <div class="seg srch-scope" role="group" aria-label="Search scope">
+    <button type="button" data-search-scope="all" aria-pressed="true">All</button>
+    <button type="button" data-search-scope="lessons" aria-pressed="false">Lessons</button>
+    <button type="button" data-search-scope="headings" aria-pressed="false">Headings</button>
+  </div>
+  <div class="srch-res">
+    <div class="pal-jump" data-search-jump>
+      {/* The reader's pins (newest first), filled by ./search from the store. */}
+      <div data-search-pins hidden>
+        <p class="pal-g">Pinned</p>
+        <ul data-search-pins-list></ul>
+      </div>
+      <p class="pal-g">Jump to</p>
+      <ul>
+        {JUMP.map(([label, href, d]) => (
+          <li>
+            <a class="pal-it" href={href} data-pal-item role="option" aria-selected="false">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true" set:html={d} />
+              <span class="tx"><span class="ti">{label}</span></span>
+              <span class="kind">View</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+    <ul data-search-results class="srch-results" role="listbox" aria-label="Search results"></ul>
+  </div>
+  <div class="srch-foot">
+    <span aria-hidden="true"><span class="kbd">&uarr;</span> <span class="kbd">&darr;</span> to move</span>
+    <span aria-hidden="true"><span class="kbd">Enter</span> to open</span>
+    <p data-search-status role="status" aria-live="polite" class="srch-status">Type at least 2 characters to search.</p>
   </div>
 </dialog>
 

@@ -18,16 +18,16 @@
  */
 import type { CategoryNode, NoteNode, TreeNode } from '@/lib/ingest/types';
 import type { NavState } from '@/lib/nav-state';
-import { LIVE_SUBJECTS, trackNumber } from '@/data/subjects';
+import { LIVE_SUBJECTS, ROADMAP_SUBJECTS, trackNumber, type Subject } from '@/data/subjects';
 
 interface Props {
   tree: CategoryNode;
   navState: NavState;
   currentRoute: string;
+  /** The subject whose parts and tracks to show (default: the first live one). */
+  subject?: Subject;
 }
-const { tree, navState, currentRoute } = Astro.props;
-
-const subject = LIVE_SUBJECTS[0];
+const { tree, navState, currentRoute, subject = LIVE_SUBJECTS[0] } = Astro.props;
 const spineList = subject?.roadmap?.spine ?? [];
 const phaseList = subject?.roadmap?.phases ?? [];
 
@@ -64,8 +64,13 @@ const rowFor = (label: string): TrackRow => {
   return { label, no: trackNumber(subject!, label), cat, lessons, open, current: cat?.route === currentRoute };
 };
 const parts = phaseList.map((p, i) => ({ name: p.name, index: i + 1, rows: p.tracks.map(rowFor) }));
+// Folders no subject's roadmap claims are listed under "More", so nothing
+// written is unreachable; folders that belong to another subject are not.
+const claimed = new Set(
+  ROADMAP_SUBJECTS.flatMap((s) => s.roadmap!.spine.map((st) => (st.match ?? st.label).trim().toLowerCase())),
+);
 const others: TrackRow[] = categories
-  .filter((c) => !used.has(c))
+  .filter((c) => !used.has(c) && !claimed.has(c.displayName.trim().toLowerCase()))
   .map((cat) => {
     const lessons = notesOf(cat);
     return {
@@ -82,6 +87,10 @@ const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 ---
 
 <nav class="ct" aria-label="Course navigation">
+  <a href="/#subjects">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg>
+    <span class="nm">All subjects</span>
+  </a>
   {subject && (
     <a href={`/${subject.slug}`} aria-current={currentRoute === `/${subject.slug}` ? 'page' : undefined}>
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-5 2v14l5-2 6 2 5-2V4l-5 2z"></path><path d="M9 4v14M15 6v14"></path></svg>

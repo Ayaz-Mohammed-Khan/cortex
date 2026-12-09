@@ -34,11 +34,18 @@ export function isDone(route: string): boolean {
   return readSet().has(normalizeRoute(route));
 }
 
-/** Mark a route complete (idempotent). */
+/**
+ * Mark a route complete (idempotent). A route the reader had only marked as
+ * known stays complete but loses the "known" flag: passing the quiz is proof,
+ * so the lesson now reads "Completed" with its review schedule.
+ */
 export function markDone(route: string): void {
   const key = normalizeRoute(route);
   update((doc) => {
-    if (doc.progress.includes(key)) return doc;
+    const known = doc.known ?? [];
+    if (doc.progress.includes(key)) {
+      return known.includes(key) ? { ...doc, known: known.filter((r) => r !== key) } : doc;
+    }
     // Stamp the first-completion time once. The early return above guarantees
     // this branch runs only when the route is new, so an existing timestamp is
     // never overwritten — the anchor for weekly recall cycles stays stable.
@@ -50,10 +57,14 @@ export function markDone(route: string): void {
   });
 }
 
-/** Clear a route's completion (idempotent). */
+/** Clear a route's completion, and its "known" flag with it (idempotent). */
 export function markUndone(route: string): void {
   const key = normalizeRoute(route);
-  update((doc) => ({ ...doc, progress: doc.progress.filter((r) => r !== key) }));
+  update((doc) => ({
+    ...doc,
+    progress: doc.progress.filter((r) => r !== key),
+    known: (doc.known ?? []).filter((r) => r !== key),
+  }));
 }
 
 /** Flip a route's completion; returns the new state (`true` = now done). */
@@ -63,10 +74,62 @@ export function toggleDone(route: string): boolean {
   update((doc) => {
     const has = doc.progress.includes(key);
     if (next && !has) return { ...doc, progress: [...doc.progress, key] };
-    if (!next && has) return { ...doc, progress: doc.progress.filter((r) => r !== key) };
+    if (!next && has) {
+      return {
+        ...doc,
+        progress: doc.progress.filter((r) => r !== key),
+        known: (doc.known ?? []).filter((r) => r !== key),
+      };
+    }
     return doc;
   });
   return next;
+}
+
+/*
+ * "Mark as known": the reader already knows a lesson and skips it. The route
+ * joins `progress` like any completion (so maps, meters, and the next-lesson
+ * pick treat it as done) and is also listed in `known`, which only changes the
+ * wording ("Marked as known") and makes the choice undoable. No review is
+ * scheduled: reviews follow a passed quiz.
+ */
+
+/** Did the reader mark this route as already known? */
+export function isKnown(route: string): boolean {
+  return (load().known ?? []).includes(normalizeRoute(route));
+}
+
+/** Mark a route as already known: complete it without the quiz (idempotent). */
+export function markKnown(route: string): void {
+  const key = normalizeRoute(route);
+  update((doc) => {
+    const known = doc.known ?? [];
+    if (doc.progress.includes(key)) return doc; // already complete: nothing to skip
+    return {
+      ...doc,
+      progress: [...doc.progress, key],
+      completedAt: { ...doc.completedAt, [key]: Date.now() },
+      known: known.includes(key) ? known : [...known, key],
+    };
+  });
+}
+
+/** Undo "Mark as known": the route is no longer complete (idempotent). */
+export function unmarkKnown(route: string): void {
+  const key = normalizeRoute(route);
+  update((doc) => {
+    if (!(doc.known ?? []).includes(key)) return doc;
+    return {
+      ...doc,
+      progress: doc.progress.filter((r) => r !== key),
+      known: (doc.known ?? []).filter((r) => r !== key),
+    };
+  });
+}
+
+/** The routes marked as known (a copy). */
+export function knownRoutes(): Set<string> {
+  return new Set(load().known ?? []);
 }
 
 /** How many routes are marked complete. */
@@ -81,7 +144,7 @@ export function doneRoutes(): Set<string> {
 
 /** Remove all completion state (leaves other store slices intact). */
 export function resetProgress(): void {
-  update((doc) => ({ ...doc, progress: [] }));
+  update((doc) => ({ ...doc, progress: [], known: [] }));
 }
 
 /**

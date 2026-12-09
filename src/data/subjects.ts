@@ -8,15 +8,18 @@
  * every existing lesson URL (`/notes/<track>/<lesson>`) stable and leaves the
  * Obsidian vault's folder layout untouched.
  *
- * Only `live` subjects have pages and lessons. `planned` subjects appear in the
- * subject menu and on the home page as an honest "what is coming" list, with no
- * invented lessons, until their roadmap file and content folders exist.
+ * A subject with a roadmap gets pages (`/<slug>` and `/<slug>/map`). `live`
+ * subjects have lessons. `planned` subjects have none yet: one with a roadmap
+ * shows its syllabus with every track marked planned (MLOps, whose track moved
+ * out of Data Science); one without a roadmap appears only in the subject menu
+ * and on the home page as an honest "what is coming" entry. Nothing is invented.
  *
  * To add a subject: add its roadmap under `src/data/`, add an entry here with
  * `status: 'live'` and its roadmap, then create content folders named after its
  * track labels. Track labels must be unique across subjects.
  */
 import { spine, phases } from './roadmap';
+import { mlopsSpine, mlopsPhases } from './roadmap-mlops';
 import type { Phase, Step } from './roadmap';
 
 export type SubjectStatus = 'live' | 'planned';
@@ -30,7 +33,7 @@ export interface Subject {
   /** One sentence shown under the subject name. */
   blurb: string;
   status: SubjectStatus;
-  /** The subject's roadmap. Required for `live` subjects. */
+  /** The subject's roadmap. Required for `live` subjects; optional for planned ones. */
   roadmap?: { spine: Step[]; phases: Phase[] };
 }
 
@@ -64,6 +67,7 @@ export const SUBJECTS: Subject[] = [
     name: 'MLOps & Infrastructure',
     blurb: 'Serving, monitoring, and scaling models once they leave the notebook.',
     status: 'planned',
+    roadmap: { spine: mlopsSpine, phases: mlopsPhases },
   },
   {
     id: 'sw',
@@ -75,11 +79,13 @@ export const SUBJECTS: Subject[] = [
 ];
 
 export const LIVE_SUBJECTS = SUBJECTS.filter((s) => s.status === 'live' && s.roadmap);
+/** Subjects that have a roadmap, and so get a subject page and map (live or planned). */
+export const ROADMAP_SUBJECTS = SUBJECTS.filter((s) => s.roadmap);
 
 /** The subject whose roadmap lists `trackLabel`, if any. */
 export function subjectForTrack(trackLabel: string): Subject | undefined {
   const key = trackLabel.trim().toLowerCase();
-  return LIVE_SUBJECTS.find((s) =>
+  return ROADMAP_SUBJECTS.find((s) =>
     s.roadmap!.spine.some((step) => (step.match ?? step.label).trim().toLowerCase() === key),
   );
 }

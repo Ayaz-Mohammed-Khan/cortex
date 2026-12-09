@@ -25,7 +25,12 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { spine, type Step, type Topic } from '../src/data/roadmap.ts';
+import { spine as dsSpine, type Step, type Topic } from '../src/data/roadmap.ts';
+import { mlopsSpine } from '../src/data/roadmap-mlops.ts';
+
+// Every subject's roadmap: a prerequisite may point across subjects (the Data
+// Science capstone builds on the MLOps track).
+const spine: Step[] = [...dsSpine, ...mlopsSpine];
 import {
   TOPIC_PREREQUISITES,
   TRACK_PREREQUISITES,

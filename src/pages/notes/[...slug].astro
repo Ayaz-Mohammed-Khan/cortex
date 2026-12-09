@@ -233,7 +233,8 @@ if (data.kind === 'category' && !isRoot) {
 }
 
 const chrome = data.kind === 'note' ? 'docs' : 'app';
-const local = data.kind === 'note' ? neighbourhood(graph, route) : null;
+// The rail graph labels every node, so it keeps to the closest 7.
+const local = data.kind === 'note' ? neighbourhood(graph, route, 7) : null;
 ---
 
 <Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome={chrome}>
@@ -246,6 +247,8 @@ const local = data.kind === 'note' ? neighbourhood(graph, route) : null;
     description={description}
     article={data.kind === 'note' ? data.content : undefined}
   />
+  {/* The lesson's Markdown copy for agents (`./[...slug].md.ts`). */}
+  {data.kind === 'note' && <link slot="head" rel="alternate" type="text/markdown" href={`${route}.md`} />}
 
   {data.kind === 'note' && toc.length > 0 && <TableOfContents slot="toc" entries={toc} />}
   {data.kind === 'note' && local && <LocalGraph slot="rail" data={local} current={route} />}
@@ -268,6 +271,7 @@ const local = data.kind === 'note' ? neighbourhood(graph, route) : null;
         summary={summary}
         objectives={objectives}
         reportUrl={reportErrorUrl(displayName, route)}
+        sections={toc.filter((e) => e.depth === 2).length}
       />
       {backlinks.length > 0 && <Backlinks refs={backlinks} variant="inline" />}
       {(prev || next) && <PrevNext prev={prev} next={next} />}

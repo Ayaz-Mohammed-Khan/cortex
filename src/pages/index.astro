@@ -13,8 +13,8 @@
  *   method      the eight steps every lesson follows;
  *   curriculum  the live subject's tracks in study order;
  *   memory      the forgetting curve and a real question from a lesson bank;
- *   agents      the planned plain-text access for coding agents (labelled
- *               planned, because it does not exist yet);
+ *   agents      plain-text access for coding agents: `/llms.txt`, every
+ *               lesson's `.md` copy, and `/llms-full.txt`;
  *   log         lessons written per month and the latest five.
  *
  * Every number is computed from the content at build time. Uses the shared
@@ -151,6 +151,20 @@ const GH =
               </a>
             );
           }
+          if (s.roadmap) {
+            // Planned, but its syllabus exists: link to the plan.
+            const tracks = s.roadmap.spine;
+            const topics = tracks.reduce((n, t) => n + (t.left?.length ?? 0) + (t.right?.length ?? 0), 0);
+            return (
+              <a class="cv-card planned" href={`/${s.slug}`} style={card} data-reveal>
+                {hasCover(s.id) && <Fragment set:html={cover(s.id)} />}
+                <h3>{s.name}</h3>
+                <ul class="plus">{tracks.slice(0, 3).map((t) => <li>{t.label}</li>)}</ul>
+                <span class="cv-meta">Planned · {tracks.length} {tracks.length === 1 ? 'track' : 'tracks'} · {topics} topics</span>
+                <span class="cv-open">See the plan<Fragment set:html={arrow} /></span>
+              </a>
+            );
+          }
           return (
             <div class="cv-card planned" style={card} data-reveal>
               {hasCover(s.id) && <Fragment set:html={cover(s.id)} />}
@@ -252,19 +266,23 @@ const GH =
     <section class="sec2" aria-labelledby="agent-h">
       <div class="agent">
         <div>
-          <p class="label">Planned · learn with your agent</p>
+          <p class="label">Learn with your agent</p>
           <h2 id="agent-h" class="disp2">Every lesson, readable by your tools</h2>
           <p class="copy">
-            Lessons are Markdown, so the build can publish an index for AI agents and a plain-text copy of every page. Then you could point a coding agent at Cortex and ask it to quiz you, explain a step again, or plan your week. Not built yet.
+            Lessons are Markdown, so every build also publishes an index for AI agents and a Markdown copy of every lesson. Point a coding agent at Cortex and ask it to quiz you, explain a step again, or plan your week.
           </p>
+          <p class="copy"><a href="/llms.txt">Read llms.txt</a></p>
         </div>
-        <div class="term" aria-label="Planned commands">
-          <div class="th"><span class="label">Terminal</span><span class="label">Planned</span></div>
+        <div class="term" aria-label="Commands for agents">
+          <div class="th"><span class="label">Terminal</span><span class="label">llms.txt</span></div>
           <pre><span class="c"># the index of every lesson, for agents</span>
 <span class="p">$</span> curl cortex-5om.pages.dev/llms.txt
 
 <span class="c"># any lesson as plain Markdown</span>
-<span class="p">$</span> curl cortex-5om.pages.dev/notes/regression/gradient-descent.md</pre>
+<span class="p">$</span> curl cortex-5om.pages.dev/notes/regression/gradient-descent.md
+
+<span class="c"># the whole course in one file</span>
+<span class="p">$</span> curl cortex-5om.pages.dev/llms-full.txt</pre>
         </div>
       </div>
     </section>

@@ -4,8 +4,9 @@
  *
  * Other published lessons that link TO this one, precomputed at build time by
  * the backlink index. Rendered in the lesson's right rail on wide screens and
- * at the end of the lesson on narrow ones. `data-pagefind-ignore` keeps these
- * titles out of the search index.
+ * at the end of the lesson on narrow ones, as in the approved design: the
+ * count on the right, and each lesson with its subject's swatch.
+ * `data-pagefind-ignore` keeps these titles out of the search index.
  */
 import type { BacklinkRef } from '@/lib/markdown/backlink-index';
 
@@ -23,7 +24,7 @@ const { refs, variant = 'rail' } = Astro.props;
     <ul>
       {refs.map((r) => (
         <li>
-          <a href={r.route}>{r.displayName}</a>
+          <a href={r.route}><span class="sw" style="--c: var(--s-ds)" aria-hidden="true"></span>{r.displayName}</a>
         </li>
       ))}
     </ul>

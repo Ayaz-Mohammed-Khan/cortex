@@ -32,7 +32,7 @@ import { SITE_PALETTE } from '@/lib/config';
 import type { CategoryNode, TreeNode } from '@/lib/ingest/types';
 import type { SiteModel } from '@/lib/section';
 import { computeNavState } from '@/lib/nav-state';
-import { SUBJECTS, LIVE_SUBJECTS } from '@/data/subjects';
+import { SUBJECTS, LIVE_SUBJECTS, ROADMAP_SUBJECTS } from '@/data/subjects';
 import { GITHUB_REPO_URL, SUGGEST_TOPIC_URL } from '@/lib/links';
 import CourseNav from './CourseNav.astro';
 import ThemeToggle from './ThemeToggle.astro';
@@ -52,9 +52,11 @@ interface Props {
   lang?: string;
   /** Which chrome to render around the slot. */
   chrome?: 'docs' | 'landing' | 'app' | 'canvas';
+  /** Subject whose course structure the sidebar shows (default: the first live one). */
+  subjectId?: string;
 }
 
-const { tree, currentRoute, lang = 'en', chrome = 'docs' } = Astro.props;
+const { tree, currentRoute, lang = 'en', chrome = 'docs', subjectId } = Astro.props;
 
 const navState = computeNavState(tree, currentRoute);
 const notesLanding = '/' + tree.slug;
@@ -101,6 +103,8 @@ const GH =
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#0b0d14" />
     <link rel="preload" href="/fonts/overused-grotesk-vf-latin.woff2" as="font" type="font/woff2" crossorigin />
+    {/* The label face (22 KB) draws the header wordmark and the logo intro. */}
+    <link rel="preload" href="/fonts/departure-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
 
     {/* No-flash theme + identity: runs before first paint and after each swap. */}
     <script is:inline>
@@ -126,6 +130,38 @@ const GH =
         };
         apply();
         document.addEventListener('astro:after-swap', apply);
+
+        // One-time logo intro: the first page load in this browser plays the
+        // mark assembling over the already-rendered page (.intro-veil in
+        // base.css). Never under reduced motion, never for automated browsers
+        // (crawlers, link previews, test runners), and never when storage is
+        // unavailable (it would otherwise replay on every load). Any key or
+        // pointer press ends it at once; `cortex:intro-end` lets the entrance
+        // motion in reveal.ts start as the veil lifts.
+        try {
+          const SEEN = 'cortex:intro-seen';
+          if (
+            !localStorage.getItem(SEEN) &&
+            !navigator.webdriver &&
+            !matchMedia('(prefers-reduced-motion: reduce)').matches
+          ) {
+            localStorage.setItem(SEEN, '1');
+            const root = document.documentElement;
+            root.classList.add('intro');
+            const end = () => {
+              if (!root.classList.contains('intro')) return;
+              root.classList.remove('intro');
+              removeEventListener('keydown', end, true);
+              removeEventListener('pointerdown', end, true);
+              document.dispatchEvent(new Event('cortex:intro-end'));
+            };
+            addEventListener('keydown', end, true);
+            addEventListener('pointerdown', end, true);
+            setTimeout(end, 1150);
+          }
+        } catch (e) {
+          /* no storage: no intro */
+        }
       })();
     </script>
 
@@ -134,6 +170,21 @@ const GH =
   </head>
 
   <body class="cx" data-chrome={chrome}>
+    {/* One-time logo intro; hidden unless the head script set `html.intro`. */}
+    <div class="intro-veil" aria-hidden="true" data-pagefind-ignore>
+      <div class="iv-mark">
+        <svg viewBox="0 0 32 32" focusable="false">
+          <rect class="iv-bg" width="32" height="32" rx="8"></rect>
+          <line class="iv-ln" x1="10" y1="11" x2="21" y2="9"></line>
+          <line class="iv-ln" x1="10" y1="11" x2="13" y2="22"></line>
+          <line class="iv-ln" x1="13" y1="22" x2="21" y2="9"></line>
+          <circle class="iv-dt" cx="10" cy="11" r="3.2"></circle>
+          <circle class="iv-dt" cx="21" cy="9" r="3.2"></circle>
+          <circle class="iv-dt" cx="13" cy="22" r="3.2"></circle>
+        </svg>
+        <span class="iv-word">{[...'cortex'].map((ch, i) => <span style={`--i:${i}`}>{ch}</span>)}</span>
+      </div>
+    </div>
     <div data-reading-progress aria-hidden="true"></div>
     <a href="#main-content" class="skip">Skip to content</a>
 
@@ -162,13 +213,13 @@ const GH =
               {SUBJECTS.map((s) => (
                 <a
                   role="menuitem"
-                  href={s.status === 'live' ? `/${s.slug}` : '/#subjects'}
+                  href={s.roadmap ? `/${s.slug}` : '/#subjects'}
                   class={s.status === 'live' ? undefined : 'planned'}
                 >
                   <span class="sw" style={`--c: var(--s-${s.id})`}></span>
                   <span>
                     <b>{s.name}</b>
-                    <small>{s.status === 'live' ? liveSummary.get(s.id) : 'Planned'}</small>
+                    <small>{s.status === 'live' ? liveSummary.get(s.id) : s.roadmap ? `Planned · ${s.roadmap.spine.length} ${s.roadmap.spine.length === 1 ? 'track' : 'tracks'}` : 'Planned'}</small>
                   </span>
                 </a>
               ))}
@@ -224,7 +275,14 @@ const GH =
             <a href="/me" aria-current={here('/me')}><Fragment set:html={icon('me')} />My learning<span class="badge-n" data-due-badge hidden style="margin-left:auto">0</span></a>
             <a href={SUGGEST_TOPIC_URL} target="_blank" rel="noopener noreferrer"><Fragment set:html={icon('plus')} />Suggest a topic</a>
           </nav>
-          {!isLanding && <CourseNav tree={tree} navState={navState} currentRoute={currentRoute} />}
+          {!isLanding && (
+            <CourseNav
+              tree={tree}
+              navState={navState}
+              currentRoute={currentRoute}
+              subject={ROADMAP_SUBJECTS.find((s) => s.id === subjectId) ?? LIVE_SUBJECTS[0]}
+            />
+          )}
         </div>
       </aside>
       <div data-nav-backdrop aria-hidden="true" class="scrim hidden"></div>

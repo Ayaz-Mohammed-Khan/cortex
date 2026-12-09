@@ -15,20 +15,22 @@
  */
 import { loadSite } from '@/lib/content';
 import { buildRoadmapModel } from '@/lib/roadmap-model';
-import { LIVE_SUBJECTS, type Subject } from '@/data/subjects';
+import { ROADMAP_SUBJECTS, type Subject } from '@/data/subjects';
 import Layout from '@/components/Layout.astro';
 import SeoHead from '@/components/SeoHead.astro';
 import SubjectHeader from '@/components/SubjectHeader.astro';
+import { SUGGEST_TOPIC_URL } from '@/lib/links';
 export const prerender = true;
 
 export function getStaticPaths() {
-  return LIVE_SUBJECTS.map((s) => ({ params: { subject: s.slug }, props: { subjectId: s.id } }));
+  return ROADMAP_SUBJECTS.map((s) => ({ params: { subject: s.slug }, props: { subjectId: s.id } }));
 }
 interface Props {
   subjectId: string;
 }
 const { subjectId } = Astro.props as Props;
-const subject = LIVE_SUBJECTS.find((s) => s.id === subjectId) as Subject;
+const subject = ROADMAP_SUBJECTS.find((s) => s.id === subjectId) as Subject;
+const planned = subject.status === 'planned';
 const site = await loadSite();
 const model = await buildRoadmapModel(site, subject.roadmap!);
 const route = `/${subject.slug}`;
@@ -41,7 +43,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const arrow = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 ---
 
-<Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome="app">
+<Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome="app" subjectId={subject.id}>
   <SeoHead
     slot="head"
     displayName={subject.name}
@@ -52,6 +54,13 @@ const arrow = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5
   />
 
   <SubjectHeader subject={subject} view="curriculum" lessons={lessons.length} tracksTotal={model.tracks.length} questions={questions}>
+    {planned ? (
+      <div class="c-progress" data-pagefind-ignore>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 8v4.5M12 15.6v.1" /></svg>
+        <span><b>Planned subject.</b> The curriculum below is the plan. No lessons are written yet; each topic lights up the moment its lesson is published.</span>
+        <a class="btn pri" href={SUGGEST_TOPIC_URL} target="_blank" rel="noopener noreferrer">Suggest what it should cover</a>
+      </div>
+    ) : (
     <div class="c-progress" data-subject-progress data-routes={lessons.map((l) => l.route).join('|')} data-pagefind-ignore>
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16" /><path d="m7 15 4-4 3 3 5-6" /></svg>
       <span data-sp-text><b>Your progress</b> is saved in this browser, never on a server.</span>
@@ -63,7 +72,8 @@ const arrow = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5
         </a>
       )}
     </div>
-    <script type="application/json" data-sp-names set:html={JSON.stringify(names)} />
+    )}
+    {!planned && <script type="application/json" data-sp-names set:html={JSON.stringify(names)} />}
   </SubjectHeader>
 
   <section class="c-struct" aria-label="Curriculum">
@@ -81,7 +91,12 @@ const arrow = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5
                 <span class="ar" set:html={arrow} />
                 <span class="ls">
                   {t.lessons.length} {t.lessons.length === 1 ? 'lesson' : 'lessons'}
-                  {t.difficulty && ` · ${t.difficulty}`}
+                  {t.difficulty && (
+                    <>
+                      {' · '}
+                      <span class={`lv-${{ beginner: 1, intermediate: 2, advanced: 3 }[t.difficulty]}`}>{t.difficulty}</span>
+                    </>
+                  )}
                 </span>
                 <span class="tile-p" data-routes-progress={t.lessons.map((l) => l.route).join('|')} hidden>
                   <span class="meter" aria-hidden="true"><i></i></span>
