@@ -17,7 +17,7 @@ export const GET: APIRoute = async ({ site }) => {
     origin,
     lessons,
     optional: [
-      ['Learning log', `${origin}/log`, 'what was written, and when'],
+      ['Learning log', `${origin}/log`, "the reader's own activity, kept in their browser"],
       ['Graph of ideas', `${origin}/graph`, 'how the lessons link to each other'],
       ['Every lesson (HTML)', `${origin}/notes`, 'the catalog, filterable by track and level'],
     ],

@@ -1198,6 +1198,13 @@
 .lg-wrap .fg-n:not(.gap) circle {
   fill: var(--c-accent) !important;
 }
+.lg-wrap .fg-e.hi {
+  stroke: var(--c-accent);
+}
+.lg-wrap .fg-n:hover circle,
+.lg-wrap .fg-n:focus-visible circle {
+  stroke: var(--c-accent);
+}
 .lg-wrap .fg-l {
   opacity: 1;
   font-size: calc(10px * var(--fg-ks, 1));
@@ -1240,9 +1247,13 @@
 .fg-e.gap {
   stroke-dasharray: 3 3;
 }
+/* A lit edge and a hovered or selected outline take the node's own colour
+   (`--hl`, set by force-graph.ts from its part, memory state, or level), so a
+   statistics node glows teal and a machine-learning node amber. */
 .fg-e.hi {
-  stroke: var(--c-accent);
+  stroke: var(--hl, var(--c-fg-3));
   opacity: 0.95;
+  stroke-width: 1.5;
 }
 .fg-n {
   cursor: pointer;
@@ -1273,7 +1284,7 @@
 .fg-n:hover circle,
 .fg-n:focus-visible circle,
 .fg-n.match circle {
-  stroke: var(--c-accent);
+  stroke: var(--hl, var(--c-fg-2));
   stroke-width: 2.5;
 }
 .fg-l {
@@ -1366,6 +1377,13 @@
   top: 10px;
   right: 10px;
   font-size: 18px;
+}
+/* The part name above the title (the track is a row in the list below, so this
+   line is short and never wraps); keep it clear of the close button, which
+   sits in the panel's top-right corner. */
+.fg-panel > .label:first-of-type {
+  display: block;
+  padding-right: 36px;
 }
 .fg-p {
   margin: 0 0 12px;

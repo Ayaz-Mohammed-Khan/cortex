@@ -68,6 +68,13 @@ interface N extends SimulationNodeDatum {
   gap: boolean;
   from: string[];
   r: number;
+  /**
+   * The colour this node's hover, selection, and highlighted edges use: the
+   * node's own colour in the current "Colour by" mode (its part's hue, its
+   * memory state, or its level), so the outline matches the dot. Unset for a
+   * gap node, which falls back to a neutral grey.
+   */
+  hl?: string;
   el?: SVGGElement;
 }
 interface L extends SimulationLinkDatum<N> {
@@ -98,6 +105,14 @@ function memoryOf(route: string): MemState {
   return 'strong';
 }
 
+/** The outline colour for each memory state: the same colour its dot has. */
+const MEMORY_HL: Record<MemState, string> = {
+  strong: 'var(--c-ok)',
+  soon: 'var(--c-accent)',
+  due: 'var(--c-warn)',
+  done: 'color-mix(in srgb, var(--c-ok) 45%, var(--c-fg-4))',
+  none: 'var(--c-fg-3)',
+};
 const MEMORY_LABEL: Record<MemState, string> = {
   strong: 'Strong, next review in more than 3 days',
   soon: 'Fading, review due within 3 days',
@@ -373,11 +388,25 @@ class ForceGraph {
       if (!c || !n.el) continue;
       n.el.classList.remove('m-strong', 'm-soon', 'm-due', 'm-done', 'm-none', 'd-1', 'd-2', 'd-3');
       c.style.removeProperty('fill');
+      n.el.style.removeProperty('--hl');
+      n.hl = undefined;
       if (n.gap) continue;
-      if (this.colorBy === 'memory') n.el.classList.add('m-' + memoryOf(n.id));
-      else if (this.colorBy === 'difficulty') n.el.classList.add('d-' + ({ beginner: 1, intermediate: 2, advanced: 3 }[n.difficulty ?? ''] ?? 1));
-      else c.style.fill = this.data.phases[n.phase]?.hue ?? 'var(--c-fg-3)';
+      if (this.colorBy === 'memory') {
+        const m = memoryOf(n.id);
+        n.el.classList.add('m-' + m);
+        n.hl = MEMORY_HL[m];
+      } else if (this.colorBy === 'difficulty') {
+        const d = { beginner: 1, intermediate: 2, advanced: 3 }[n.difficulty ?? ''] ?? 1;
+        n.el.classList.add('d-' + d);
+        n.hl = `var(--lv-${d})`;
+      } else {
+        n.hl = this.data.phases[n.phase]?.hue ?? 'var(--c-fg-3)';
+        c.style.fill = n.hl;
+      }
+      n.el.style.setProperty('--hl', n.hl);
     }
+    // The edges lit for a hovered or selected node take that node's colour.
+    this.applyFocus();
     this.root.querySelectorAll<HTMLElement>('[data-fg-legend]').forEach((lg) => (lg.hidden = lg.dataset.fgLegend !== this.colorBy));
   }
 
@@ -807,10 +836,15 @@ class ForceGraph {
       g.classList.toggle('sel', n.id === this.selected);
       g.classList.toggle('match', !!this.query && n.name.toLowerCase().includes(this.query));
     }
+    const hl = focus ? this.byId.get(focus)?.hl : undefined;
     for (const l of this.links) {
       const s = (l.source as N).id;
       const t = (l.target as N).id;
-      l.el?.classList.toggle('hi', !!focus && (s === focus || t === focus));
+      const lit = !!focus && (s === focus || t === focus);
+      l.el?.classList.toggle('hi', lit);
+      // A lit edge is drawn in the focused node's colour, never the site accent.
+      if (lit && hl) l.el?.style.setProperty('--hl', hl);
+      else l.el?.style.removeProperty('--hl');
     }
   }
 
@@ -839,8 +873,8 @@ class ForceGraph {
     } else {
       const mem = memoryOf(n.id);
       panel.innerHTML = `<button type="button" class="ib fg-x" data-fg-close aria-label="Close">×</button>
-        <span class="label">${esc(this.data.phases[n.phase]?.name ?? '')} · ${esc(n.track)}</span><h2>${esc(n.name)}</h2>
-        <dl class="fg-kv"><dt>Links</dt><dd>${n.deg}</dd><dt>Questions</dt><dd>${n.q || 'None yet'}</dd><dt>Level</dt><dd>${esc(n.difficulty ?? 'Not set')}</dd><dt>Your memory</dt><dd>${esc(MEMORY_LABEL[mem])}</dd></dl>
+        <span class="label">${esc(this.data.phases[n.phase]?.name ?? '')}</span><h2>${esc(n.name)}</h2>
+        <dl class="fg-kv"><dt>Track</dt><dd>${esc(n.track)}</dd><dt>Links</dt><dd>${n.deg}</dd><dt>Questions</dt><dd>${n.q || 'None yet'}</dd><dt>Level</dt><dd>${esc(n.difficulty ?? 'Not set')}</dd><dt>Your memory</dt><dd>${esc(MEMORY_LABEL[mem])}</dd></dl>
         ${list ? `<p class="label">Connected</p><ul class="fg-list">${list}</ul>` : ''}
         <a class="btn pri" href="${esc(n.id)}">Open lesson →</a>`;
     }

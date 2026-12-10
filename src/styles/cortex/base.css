@@ -1253,6 +1253,24 @@ table.tb {
 .foot-land .cols a:hover {
   color: var(--c-fg);
 }
+/* "Best on a desktop or laptop": a quiet footer line on every page, and a
+   fuller sentence under the home page's buttons that only phones see. */
+.desk-tip {
+  color: var(--c-fg-3);
+}
+.desk-note {
+  display: none;
+  max-width: 46ch;
+  margin: 16px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--c-fg-3);
+}
+@media (max-width: 820px) {
+  .desk-note {
+    display: block;
+  }
+}
 
 /* ---------- Responsive header ---------- */
 @media (max-width: 1180px) {

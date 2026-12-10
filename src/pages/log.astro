@@ -1,79 +1,75 @@
 ---
 /**
- * Learning log (`/log`): what has been learned, and when, built in public.
+ * Learning log (`/log`): the reader's OWN activity, with dates.
  *
- * Every lesson with a `created` date, newest first, grouped by month, under
- * a bar chart of lessons written per month (oldest month on the left). The
- * data is `@/lib/log-data`, shared with the home page; it reads frontmatter
- * only, so the log updates itself whenever a dated note is pushed.
+ * The page is static and identical for everyone; the `./log` island paints it
+ * from this browser's store (`@/lib/store`), the same way `/me` does, so it
+ * only ever shows what this reader did and it empties when they reset their
+ * data. It lists, newest first and grouped by month:
+ *
+ *   - every lesson completed (the store's `completedAt` date), as "Completed"
+ *     or "Known" when it was skipped with "I know this";
+ *   - every lesson reviewed (the store's `lastReviewed` date, the latest
+ *     review of each lesson);
+ *   - completions that predate dating, under "Earlier".
+ *
+ * Above the list: the number of lessons completed, lessons reviewed, active
+ * days, and the current day streak, and a chart of activity per week. All of
+ * it is counted from the store; nothing here is typed in or fetched. Nothing
+ * leaves the browser.
+ *
+ * (When the notebook's lessons were written is the author's history and lives
+ * on the home page, from `@/lib/log-data`.)
  */
 import { loadSite } from '@/lib/content';
-import { logEntries, logMonths, shortDate } from '@/lib/log-data';
+import { readMinutes } from '@/lib/log-data';
 import Layout from '@/components/Layout.astro';
 import SeoHead from '@/components/SeoHead.astro';
 export const prerender = true;
 
 const site = await loadSite();
 const route = '/log';
-const entries = logEntries(site);
-const months = logMonths(entries);
-const chart = [...months].reverse();
-const max = Math.max(1, ...chart.map((m) => m.entries.length));
-const tracks = new Set(entries.map((e) => e.track)).size;
-const totalMin = entries.reduce((s, e) => s + e.minutes, 0);
-const first = entries[entries.length - 1];
+// Route -> what the island needs to name and describe a lesson.
+const lessons: Record<string, { name: string; track: string; minutes: number }> = {};
+for (const d of site.byRoute.values()) {
+  if (d.kind !== 'note') continue;
+  lessons[d.route] = {
+    name: d.content.displayName,
+    track: d.content.ancestors[1]?.displayName ?? '',
+    minutes: readMinutes(d.content.body),
+  };
+}
 ---
 
 <Layout tree={site.tree} siteModel={site.siteModel} currentRoute={route} sectionSlug={site.tree.slug} chrome="app">
-  <SeoHead slot="head" displayName="Learning log" route={route} site={Astro.site?.href} body={null} description={`${entries.length} lessons written in public, month by month.`} />
+  <SeoHead slot="head" displayName="Learning log" route={route} site={Astro.site?.href} body={null} description="Your own learning activity on Cortex: lessons completed and reviewed, day by day. Saved only in this browser." />
 
-  <header class="log-h">
-    <p class="label">Built in public{first && ` · since ${first.created.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}`}</p>
+  <header class="log-h" data-pagefind-ignore>
+    <p class="label">Your learning log · saved in this browser, never uploaded</p>
     <h1 class="disp2">Learning log</h1>
-    <p class="lede">What has been learned, and when. Each entry is a full lesson you can read now and quiz yourself on.</p>
+    <p class="lede">What you have completed and reviewed, and when. It is counted from your own progress, so it starts empty and fills as you learn.</p>
   </header>
 
-  <ul class="me-stats">
-    <li><span class="label">Lessons</span><b>{entries.length}</b></li>
-    <li><span class="label">Tracks</span><b>{tracks}</b></li>
-    <li><span class="label">Months</span><b>{months.length}</b></li>
-    <li><span class="label">Reading</span><b>{Math.round(totalMin / 60)} h</b></li>
+  <ul class="me-stats" data-log-stats data-pagefind-ignore>
+    <li><span class="label">Completed</span><b data-log-stat="completed">0</b></li>
+    <li><span class="label">Reviewed</span><b data-log-stat="reviewed">0</b></li>
+    <li><span class="label">Active days</span><b data-log-stat="days">0</b></li>
+    <li><span class="label">Day streak</span><b data-log-stat="streak">0</b></li>
   </ul>
 
-  {chart.length > 0 && (
-    <section class="panel" aria-labelledby="log-chart-h" style="padding:18px 18px 14px;margin-bottom:28px">
-      <h2 id="log-chart-h" class="label" style="margin:0">Lessons written per month</h2>
-      <ul class="bars" data-reveal>
-        {chart.map((m, i) => (
-          <li style={`--i:${i}`}>
-            <em>{m.entries.length}</em>
-            <i style={`height:${(m.entries.length / max) * 100}%`}></i>
-            <span>{m.short}</span>
-            <span class="sr-only-c">{m.label}: {m.entries.length} lessons</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )}
+  <section class="panel" aria-labelledby="log-chart-h" style="padding:18px 18px 14px;margin-bottom:28px" data-pagefind-ignore>
+    <h2 id="log-chart-h" class="label" style="margin:0">Activity per week · last 8 weeks</h2>
+    <ul class="bars" data-log-chart data-reveal aria-label="Lessons completed and reviewed per week"></ul>
+  </section>
 
-  {months.map((m) => (
-    <section class="log-month" aria-labelledby={`log-${m.key}`}>
-      <h2 id={`log-${m.key}`} class="label">
-        <b>{m.label}</b> · {m.entries.length} {m.entries.length === 1 ? 'lesson' : 'lessons'}
-      </h2>
-      <ul class="tl">
-        {m.entries.map((e) => (
-          <li>
-            <a href={e.route}>
-              <span class="d">{shortDate(e.created)}</span>
-              <span class="ti">{e.name}</span>
-              <span class="mn">{e.minutes} min</span>
-              <span class="su"><span class="sw" style="--c:var(--s-ds)"></span>{e.track}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-  ))}
-  {entries.length === 0 && <p class="empty">No dated lessons yet. Add a `created` date to a note's frontmatter to log it.</p>}
+  <div data-log-months data-pagefind-ignore></div>
+  <p class="empty" data-log-empty data-pagefind-ignore>
+    Nothing logged yet. Complete a lesson, mark one as known, or pass a quiz and it appears here with its date.
+  </p>
+
+  <script type="application/json" data-log-lessons set:html={JSON.stringify(lessons)} />
 </Layout>
+
+<script>
+  import '@/components/log';
+</script>

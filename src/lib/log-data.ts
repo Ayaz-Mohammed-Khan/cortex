@@ -1,8 +1,10 @@
 /**
- * Learning log data: when each lesson was written, from its `created`
+ * Publishing history: when each lesson was written, from its `created`
  * frontmatter date.
  *
- * Used by the home page ("Built in public") and `/log`. Lessons without a
+ * Used by the home page ("Built in public"). It is the AUTHOR's history and
+ * is the same for every visitor; the reader's own activity is `/log`, built
+ * in the browser from the local store (`@/components/log`). Lessons without a
  * `created` date are left out rather than guessed, so the log only states
  * what the notes themselves record. Months are counted in UTC so a date
  * written as `2026-09-01` never slips into August on a build machine in a
@@ -36,6 +38,11 @@ const words = (body: string) =>
     .split(/\s+/)
     .filter(Boolean).length;
 
+/** Whole minutes to read a lesson body at the site's reading pace (at least 1). */
+export function readMinutes(body: string): number {
+  return Math.max(1, Math.round(words(body) / WPM));
+}
+
 /** Every dated lesson, newest first. */
 export function logEntries(site: LoadedSite): LogEntry[] {
   const out: LogEntry[] = [];
@@ -47,7 +54,7 @@ export function logEntries(site: LoadedSite): LogEntry[] {
       route: d.route,
       name: d.content.displayName,
       track: d.content.ancestors[1]?.displayName ?? '',
-      minutes: Math.max(1, Math.round(words(d.content.body) / WPM)),
+      minutes: readMinutes(d.content.body),
       created,
     });
   }

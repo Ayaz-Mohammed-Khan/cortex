@@ -111,6 +111,7 @@ const GH =
           <a class="btn lg" href={`/${subject.slug}`}>Browse the curriculum</a>
           <a class="btn lg" href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer"><Fragment set:html={GH} />Star on GitHub</a>
         </div>
+        <p class="desk-note" data-reveal style="--d:.25s">Cortex works on a phone, but it is built for a desktop or laptop. The maps, graph, and wide figures read best on a larger screen.</p>
       </div>
       {startRows.length > 0 && (
         <aside class="start" aria-labelledby="start-h" data-reveal style="--d:.12s">
@@ -292,10 +293,9 @@ const GH =
         <div class="sec2-h">
           <div>
             <p class="label">Built in public</p>
-            <h2 id="log-h" class="disp2">The learning log</h2>
-            <p>What has been learned, and when.</p>
+            <h2 id="log-h" class="disp2">Recently written</h2>
+            <p>When each lesson was published, month by month. Your own activity is in <a href="/log">your learning log</a>.</p>
           </div>
-          <a class="btn" href="/log">Open the log</a>
         </div>
         <div class="log2">
           <div class="panel" style="padding:18px 18px 14px">
