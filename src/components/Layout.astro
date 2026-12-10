@@ -3,8 +3,8 @@
  * Application shell (task 15.1; Req 7.1, 8.1, 8.2, 8.6, 9.3, 9.4), redesigned.
  *
  * Provides:
- *  - a no-flash inline head script that sets `data-theme` (dark by default, an
- *    explicit stored choice wins), the matching favicon and browser theme
+ *  - a no-flash inline head script that sets `data-theme` (light by default,
+ *    an explicit stored choice wins), the matching favicon and browser theme
  *    colour, and the `js` class that enables entrance motion, before paint;
  *    all re-applied after each View Transition swap;
  *  - Astro View Transitions (`<ClientRouter />`) with prefetch on hover;
@@ -94,14 +94,14 @@ const GH =
 ---
 
 <!doctype html>
-<html lang={lang} data-palette={SITE_PALETTE} data-theme="dark">
+<html lang={lang} data-palette={SITE_PALETTE} data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="generator" content={Astro.generator} />
-    <link rel="icon" href="/favicon-dark.svg" type="image/svg+xml" data-theme-icon />
+    <link rel="icon" href="/favicon-light.svg" type="image/svg+xml" data-theme-icon />
     <link rel="manifest" href="/site.webmanifest" />
-    <meta name="theme-color" content="#0b0d14" />
+    <meta name="theme-color" content="#f6f5f0" />
     <link rel="preload" href="/fonts/overused-grotesk-vf-latin.woff2" as="font" type="font/woff2" crossorigin />
     {/* The label face (22 KB) draws the header wordmark and the logo intro. */}
     <link rel="preload" href="/fonts/departure-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -112,13 +112,14 @@ const GH =
         const KEY = 'theme';
         const COLOR = { dark: '#0b0d14', light: '#f6f5f0' };
         const apply = () => {
-          // Dark is the default for a first visit; an explicit choice persists.
-          let theme = 'dark';
+          // Light is the default for a first visit (as in resolveTheme,
+          // src/lib/theme.ts); an explicit choice persists.
+          let theme = 'light';
           try {
             const stored = localStorage.getItem(KEY);
             if (stored === 'light' || stored === 'dark') theme = stored;
           } catch (e) {
-            theme = 'dark';
+            theme = 'light';
           }
           const root = document.documentElement;
           root.dataset.theme = theme;

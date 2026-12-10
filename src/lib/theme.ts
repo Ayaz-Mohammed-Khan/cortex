@@ -32,14 +32,15 @@ export type OsPreference = ThemeMode | null | undefined;
  *
  * Precedence:
  *   1. the stored Theme_Mode when present;
- *   2. otherwise `dark` — dark is the site default for first-time visitors,
+ *   2. otherwise `light`: light is the site default for first-time visitors
+ *      (the owner's call; dark was the default until December 2026),
  *      independent of the OS preference.
  *
  * Because a selected mode is persisted as `stored`, re-resolving after a
- * selection returns that same mode (a visitor who toggles to light keeps it).
+ * selection returns that same mode (a visitor who toggles to dark keeps it).
  *
- * `osPref` is accepted for signature/backwards compatibility but no longer
- * influences the default (the site is dark-by-default, not OS-driven).
+ * `osPref` is accepted for signature/backwards compatibility but does not
+ * influence the default (the site is light-by-default, not OS-driven).
  *
  * This function is pure: same inputs always yield the same output.
  */
@@ -47,7 +48,7 @@ export function resolveTheme(stored: StoredTheme, _osPref?: OsPreference): Theme
   if (stored === 'light' || stored === 'dark') {
     return stored;
   }
-  return 'dark';
+  return 'light';
 }
 
 // ---------------------------------------------------------------------------

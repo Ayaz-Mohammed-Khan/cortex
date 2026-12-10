@@ -94,7 +94,7 @@ your recall all stay in sync automatically.
 - 🔒 **Local-first and private.** Progress, reviews, recall, and scratchpads live
   only in your browser (a versioned local store). No account, no tracking. A
   **Your data** bar lets you back up, restore, or reset anytime.
-- 🌗 **Light and dark themes**, dark by default, with a token-driven palette.
+- 🌗 **Light and dark themes**, light by default, with a token-driven palette.
 - ♿ **Accessibility-minded** throughout: keyboard navigation, ARIA, visible
   focus, and axe-tested markup, responsive from phone to desktop.
 
