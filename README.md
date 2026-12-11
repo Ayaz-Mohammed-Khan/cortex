@@ -2,14 +2,14 @@
 
 # 🧠 Cortex
 
-**Structured to learn. Engineered to remember.**
+**An engineer's open notebook. Learn engineering from first principles.**
 
-A free, open data-science learning site: a curated roadmap from Python
-foundations to deployment, backed by rich interlinked notes, plus a full
-active-recall layer (quizzes, flashcards, and spaced repetition) that makes what
-you learn actually stick.
+Free, open, and no sign-up. Every lesson starts from the problem that forced an
+idea to exist, builds the mechanism one step at a time, shows where it breaks,
+and ends with questions that bring it back before you forget. Data science is
+live today; networking, systems, and MLOps are next.
 
-[**Visit the site →**](https://cortex-5om.pages.dev)
+[**Visit the site →**](https://cortex-5om.pages.dev) &nbsp;·&nbsp; [**Watch the tour ↓**](#take-the-tour)
 
 [![Built with Astro](https://img.shields.io/badge/built%20with-Astro-BC52EE?logo=astro&logoColor=white)](https://astro.build)
 [![Deployed on Cloudflare Pages](https://img.shields.io/badge/deploy-Cloudflare%20Pages-F38020?logo=cloudflare&logoColor=white)](https://pages.cloudflare.com)
@@ -19,20 +19,50 @@ you learn actually stick.
 
 ---
 
+## Take the tour
+
+<div align="center">
+
+<video src="./public/media/cortex-tour.mp4" poster="./public/media/cortex-tour-poster.jpg" controls muted playsinline width="860">
+  <a href="https://cortex-5om.pages.dev/media/cortex-tour.mp4">
+    <img src="./public/media/cortex-tour-poster.jpg" alt="Watch the Cortex tour: a short video of every feature" width="860">
+  </a>
+</video>
+
+[**▶ Watch the tour in your browser**](https://cortex-5om.pages.dev/media/cortex-tour.mp4) · 2 min 18 s · silent
+
+<sub>Every scene is the real site, recorded by a script, in light mode. The progress shown belongs to a demo learner.</sub>
+
+</div>
+
+The tour covers, in order: choosing where to start, the one method every lesson
+follows, the subject map and optional topics, a lesson with its math, callouts,
+and zoomable figures, Python running in the page on a built-in dataset, private
+notes, quizzes and flashcards, "I know this" and pins, search, spaced-repetition
+reviews and cumulative recall, your own learning log, the graph of ideas, the
+agent files, light and dark themes, and the phone layout.
+
 ## About
 
-Cortex is a personal, open-source project. It is how I share my data-science
-learning in a structured, navigable way rather than as a scattered pile of files.
+Cortex is an engineer's open notebook: lessons on engineering subjects, taught
+from first principles instead of as a list of definitions. It began as the way I
+share my data-science learning in a structured, navigable form, and it is built
+to hold more subjects. Data science is live; networking, systems, and MLOps are
+mapped and waiting.
 
-Under the hood it turns a plain folder of Markdown notes into a browsable
-knowledge site. The guiding idea is simple: **you write Markdown, and the site
-does the rest.** No CMS, no database, no build step to babysit.
+**One method, in every lesson.** The problem first, then the mental model, the
+definition, the mechanism, a worked example, where it breaks, the trade-off, and
+the bridge to what comes next. A networking lesson reads like a statistics lesson.
 
-But reading is only half of learning. Cortex also tracks your progress, quizzes
-you on each topic, and schedules spaced-repetition reviews, all stored locally
-in your browser, with no account and no tracking. The roadmap, the notes, and
-your recall all stay in sync automatically.
+**Reading is only half of learning.** Every lesson ends with a bank of questions
+that test judgement, not definitions. Cortex tracks your progress, quizzes you,
+and schedules spaced-repetition reviews, all stored locally in your browser, with
+no account and no tracking.
 
+**You write Markdown, and the site does the rest.** Under the hood a plain folder
+of Markdown notes becomes a browsable knowledge site: no CMS, no database, no
+build step to babysit. The roadmap, the notes, and your recall stay in sync
+automatically.
 ## Highlights
 
 ### The learning path
@@ -58,6 +88,16 @@ your recall all stay in sync automatically.
 - 📝 **Markdown-first, richly presented.** Wikilinks (`[[Note]]`) with automatic
   backlinks, callouts, KaTeX math, syntax-highlighted code, tables, images, and
   auto-linked headings, all resolved at build time.
+- 🧾 **Callouts drawn as things on a desk.** A note is an index card, a tip is a
+  sticky note, a warning is hazard tape, and an example sits on graph paper.
+- 🖼️ **Figures that zoom.** Click any figure to see it full size. The diagrams are
+  HTML schematics and checked plots, not screenshots.
+- ▶️ **Run the code in the page.** Python cells run in the browser (Pyodide), with a
+  library of built-in datasets you load by name, for example
+  `cortex_data("films")`. Nothing to install.
+- 🧮 **Orientation built in.** KaTeX math, a table of contents that follows you,
+  reading-progress dots, backlinks, and previous and next arrows at the end of
+  every lesson.
 - 🔍 **Instant full-text search** over the built site via Pagefind, with results
   linked to the matching section and the phrase highlighted on the page.
 
@@ -83,6 +123,10 @@ your recall all stay in sync automatically.
   makes it an ordinary completion).
 - 📌 **Pins.** Bookmark the lessons you keep coming back to; they sit at the top
   of search and on My learning.
+- 🗓️ **My learning and your learning log.** My learning shows what is due, your pins,
+  and the reviews coming up. The learning log lists what you completed and
+  reviewed, with a day streak and a weekly chart, all counted from your own
+  progress, so it starts empty and a reset clears it.
 - 🗒️ **Per-note scratchpad.** A private notepad on every page; writing a topic in
   your own words is a small act of recall. Autosaves locally.
 - 🤖 **Readable by your agent.** `/llms.txt` indexes every lesson, every lesson
@@ -97,6 +141,8 @@ your recall all stay in sync automatically.
 - 🌗 **Light and dark themes**, light by default, with a token-driven palette.
 - ♿ **Accessibility-minded** throughout: keyboard navigation, ARIA, visible
   focus, and axe-tested markup, responsive from phone to desktop.
+- 🖥️ **Best on a desktop or laptop.** The maps, the graph, and wide figures read
+  best on a larger screen; the phone layout keeps everything usable.
 
 ## Tech stack
 
