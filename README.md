@@ -29,7 +29,7 @@ live today; networking, systems, and MLOps are next.
   </a>
 </video>
 
-[**▶ Watch the tour in your browser**](https://cortex-5om.pages.dev/media/cortex-tour.mp4) · 2 min 18 s · silent
+[**▶ Watch the tour in your browser**](https://cortex-5om.pages.dev/media/cortex-tour.mp4) · 2 min 18 s 
 
 <sub>Every scene is the real site, recorded by a script, in light mode. The progress shown belongs to a demo learner.</sub>
 
