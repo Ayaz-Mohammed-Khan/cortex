@@ -3,7 +3,10 @@
  * Previous / next lesson cards (Tier 3).
  *
  * Two cards at the end of a lesson: "Previous" on the left and "Continues to"
- * on the right, in reading order. The nav is `data-pagefind-ignore` so these
+ * on the right, in reading order, each with an arrow pointing the way it goes
+ * (left for back, right for forward) so the cards read as navigation at a
+ * glance. The arrows are decorative (`aria-hidden`); the label and the title
+ * already say where the link goes. The nav is `data-pagefind-ignore` so these
  * labels do not pollute search results.
  */
 interface NoteLink {
@@ -15,21 +18,29 @@ interface Props {
   next?: NoteLink;
 }
 const { prev, next } = Astro.props;
+const back = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
+const forward = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 ---
 
 <nav class="pn" aria-label="Previous and next lessons" data-pagefind-ignore>
   {prev ? (
-    <a href={prev.route} rel="prev">
-      <span class="label">Previous</span>
-      <span class="pn-t">{prev.displayName}</span>
+    <a href={prev.route} rel="prev" class="pn-prev">
+      <span class="pn-ar" aria-hidden="true" set:html={back} />
+      <span class="pn-tx">
+        <span class="label">Previous</span>
+        <span class="pn-t">{prev.displayName}</span>
+      </span>
     </a>
   ) : (
     <span></span>
   )}
   {next && (
     <a href={next.route} rel="next" class="pn-next">
-      <span class="label">Continues to</span>
-      <span class="pn-t">{next.displayName}</span>
+      <span class="pn-tx">
+        <span class="label">Continues to</span>
+        <span class="pn-t">{next.displayName}</span>
+      </span>
+      <span class="pn-ar" aria-hidden="true" set:html={forward} />
     </a>
   )}
 </nav>

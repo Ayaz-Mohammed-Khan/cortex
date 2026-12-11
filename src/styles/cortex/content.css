@@ -1049,8 +1049,8 @@
 }
 .pn a {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 14px;
   min-width: 0;
   padding: 14px 16px;
   border: 1px solid var(--c-line);
@@ -1066,7 +1066,45 @@
 .pn .pn-next {
   grid-column: 2;
   text-align: right;
+}
+/* The label and title stack beside the arrow chip; the next card's text is
+   right-aligned, hugging its arrow on the right edge. */
+.pn .pn-tx {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.pn .pn-next .pn-tx {
   align-items: flex-end;
+}
+.pn .pn-ar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--c-line-2);
+  border-radius: 999px;
+  color: var(--c-fg-2);
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.2s ease;
+}
+.pn a:hover .pn-ar,
+.pn a:focus-visible .pn-ar {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pn .pn-prev:hover .pn-ar {
+    transform: translateX(-3px);
+  }
+  .pn .pn-next:hover .pn-ar {
+    transform: translateX(3px);
+  }
 }
 .pn-t {
   font: 600 15px/1.35 var(--f-ui);
@@ -1115,6 +1153,12 @@
   color: var(--c-fg);
 }
 .bl.inline {
+  /* The variant is named "inline", which collides with Tailwind's `.inline`
+     utility (display: inline). An inline box ignores its vertical margin, so
+     the block sat flush against the "Spotted a mistake?" line above it on
+     phones and tablets. Say block outright; at 1280px and up the next rule
+     hides it (the right rail shows these links instead). */
+  display: block;
   margin-top: 44px;
   padding-top: 18px;
   border-top: 1px solid var(--c-line);
